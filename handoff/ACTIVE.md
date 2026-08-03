@@ -14,7 +14,14 @@
   syntax pass; exact public Docker image builds and starts as a non-root user;
   fresh-data root, update, and stats endpoints return HTTP 200; image filesystem
   leak scan clean.
-- Release source and Docker publication are pending at the time of this entry.
+- Released source commit `4c8eb7d` as `v1.11.0`. The GitHub release is public.
+- Published `tempeduck/radar-dash:1.11.0` for linux/amd64 and linux/arm64 with
+  provenance and SBOM attestations. The validated index digest is
+  `sha256:d7ee4f9803a382d32c12ca2838cbcd9d38542a4f8eca97d38429237c152ae18b`.
+  The separately promoted `latest` tag resolves to the same index and platform
+  digests.
+- Pulled the immutable public tag and repeated the clean-room HTTP, version,
+  branding, non-root, persistence, and image-filesystem leak checks successfully.
 
 ## Current state
 
