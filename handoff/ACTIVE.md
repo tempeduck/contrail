@@ -14,7 +14,15 @@
   bind-mounted data with host ownership, reaches the host Docker daemon through
   an explicitly supplied socket group, exposes the expected health/API response,
   includes both SSH authentication clients, and passes the image leak scan.
-- Source and Docker publication are pending at the time of this entry.
+- Released sanitized source commit `cc7d805` as `v1.11.1`.
+- Published `tempeduck/radar-dash:1.11.1` for linux/amd64 and linux/arm64 at
+  index digest
+  `sha256:76eca33cd4dd0ecd38ee532d4446ec1a200650df3381ba4a261b3557d7dfdc03`,
+  with provenance and SBOM attestations. The separately promoted `latest` tag
+  resolves to the identical index and platform digests.
+- Pulled the immutable public tag and repeated the documented default-user,
+  bind-mount, Docker-socket, client availability, HTTP, branding, and image leak
+  checks successfully.
 
 ## 2026-08-03 public 1.11.0 release
 
