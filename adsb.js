@@ -7,11 +7,13 @@ const { getCatalog, dockerFeeders, reload: reloadFeeders } = require('./src/data
 const dockerInspect = require('./src/lib/docker-inspect');
 const { getSetting } = require('./src/db/settings');
 const { setHome } = require('./src/lib/geo');
+const { receiverSources } = require('./src/lib/receiver-status');
 
 const router = express.Router();
 
 const ADSB_HOST = process.env.ADSB_HOST || '127.0.0.1';
 const ADSB_PORT = process.env.ADSB_PORT || '8080';
+const ADSB_UAT_PORT = process.env.ADSB_UAT_PORT || '8088';
 const BASE      = `http://${ADSB_HOST}:${ADSB_PORT}`;
 
 let station = {
@@ -228,8 +230,12 @@ const getLive = withCache('live', 25000, async () => {
         cpu_load:        piaware.cpu_load_percent  ?? null,
         uptime_seconds:  piaware.system_uptime     || 0,
         message:         piaware.adept?.message || piaware.piaware?.message || '',
+        uat_enabled:     piaware.uat_enabled === true,
+        uat_status:      piaware.uat_radio?.status || null,
+        uat_message:     piaware.uat_radio?.message || '',
       } : null,
     },
+    receivers: receiverSources(piaware, null),
     updated_at: new Date().toISOString(),
   };
 });
@@ -300,6 +306,9 @@ function parsePiaware(p) {
     site_url:        p?.site_url         || '',
     cpu_load:        p?.cpu_load_percent ?? null,
     uptime_seconds:  p?.system_uptime    || 0,
+    uat_enabled:     p?.uat_enabled === true,
+    uat_status:      p?.uat_radio?.status || null,
+    uat_message:     p?.uat_radio?.message || '',
   };
 }
 
@@ -331,15 +340,18 @@ const getFeeders = withCache('feeders', 30000, async () => {
 
   const rtResults = await Promise.allSettled([
     ...rtEntries.map(f => safeFetch(`http://${ADSB_HOST}:${f.detect.port}${f.detect.path}`, 3000)),
+    safeFetch(`http://${ADSB_HOST}:${ADSB_UAT_PORT}/skyaware978/data/aircraft.json`, 3000),
     ...Object.values(monServices).map(url => safeFetch(url, 2000))
   ]);
 
   const rtData = {};
   rtEntries.forEach((f, i) => { rtData[f.key] = rtResults[i].status === 'fulfilled' ? rtResults[i].value : null; });
+  const dump978Result = rtResults[rtEntries.length];
+  const dump978 = dump978Result.status === 'fulfilled' ? dump978Result.value : null;
 
   const monData = {};
   Object.keys(monServices).forEach((key, i) => {
-    const idx = rtEntries.length + i;
+    const idx = rtEntries.length + 1 + i;
     monData[key] = rtResults[idx].status === 'fulfilled' && rtResults[idx].value !== null;
   });
 
@@ -444,6 +456,7 @@ const getFeeders = withCache('feeders', 30000, async () => {
     station:     pubStation(),
     detect_mode: mode,
     hide_uninstalled_links: getSetting('hide_uninstalled_links'),
+    receivers:   receiverSources(rtData.piaware, dump978),
     services,
     docker:      { disabled: !!dh.disabled, unavailable: !!dh.unavailable, stale: !!dh.stale, reason: dh.reason || null },
     order,

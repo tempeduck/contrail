@@ -8,6 +8,7 @@
 // Fallback: OpenSky tracks/all — sanctioned, but usually only a short recent
 // segment near us, so it's a last resort when ADSBEx has nothing.
 const fetch = require('node-fetch');
+const { openSkyRequest } = require('./opensky-client');
 
 const ADSBX_BASE = process.env.ADSBX_TRACE_URL || 'https://globe.adsbexchange.com/data/traces';
 
@@ -39,11 +40,11 @@ function _cacheSet(hex, data) {
   _cache.set(hex, { at: Date.now(), data });
 }
 
-async function _fetchJson(url, headers = {}, timeoutMs = 12_000) {
+async function _fetchJson(url, headers = {}, timeoutMs = 12_000, fetchImpl = fetch) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    const r = await fetch(url, { headers, signal: ctrl.signal });
+    const r = await fetchImpl(url, { headers, signal: ctrl.signal });
     if (!r.ok) return null;
     return await r.json();
   } catch { return null; }
@@ -130,12 +131,12 @@ function _decimate(points, max) {
 // OpenSky tracks/all → [{ lat, lon, alt }]. path rows are
 // [time, lat, lon, baro_altitude, true_track, on_ground].
 async function _openSkyTrack(hex) {
-  const headers = {};
-  if (process.env.OPENSKY_USER && process.env.OPENSKY_PASS) {
-    headers['Authorization'] = 'Basic ' +
-      Buffer.from(`${process.env.OPENSKY_USER}:${process.env.OPENSKY_PASS}`).toString('base64');
-  }
-  const j = await _fetchJson(`https://opensky-network.org/api/tracks/all?icao24=${hex}&time=0`, headers);
+  const j = await _fetchJson(
+    `https://opensky-network.org/api/tracks/all?icao24=${hex}&time=0`,
+    {},
+    12_000,
+    openSkyRequest
+  );
   const rows = j && Array.isArray(j.path) ? j.path : null;
   if (!rows || rows.length < 2) return null;
   const points = [];

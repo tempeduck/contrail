@@ -6,7 +6,7 @@
 <title>{{BRAND_TITLE}}</title>
 <!-- PWA -->
 <link rel="manifest" href="/manifest.webmanifest">
-<meta name="theme-color" content="#0d1117">
+<meta name="theme-color" content="#0a151e">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -54,12 +54,44 @@ html, body { background: var(--bg); color: var(--text); font-family: var(--font)
 #brand-sep    { color: var(--blue); }
 #brand-domain { color: var(--blue-lt); }
 #header-right { display: flex; align-items: center; gap: 20px; font-size: 12px; color: var(--muted); flex: 0 0 auto; }
+#mobile-nav { display: none; position: relative; }
+#mobile-nav summary {
+  list-style: none; min-width: 44px; min-height: 44px; padding: 0 10px;
+  display: flex; align-items: center; justify-content: center; cursor: pointer;
+  color: var(--text-dim); background: transparent; border: 1px solid var(--border);
+  border-radius: 4px; font: 600 12px var(--font); user-select: none;
+}
+#mobile-nav summary::-webkit-details-marker { display: none; }
+#mobile-nav summary:hover, #mobile-nav summary:focus-visible, #mobile-nav[open] summary {
+  color: var(--blue-lt); border-color: var(--blue); outline: none;
+}
+#mobile-nav-menu {
+  position: absolute; top: calc(100% + 7px); right: 0; width: max-content; min-width: 190px;
+  padding: 6px; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 6px; box-shadow: 0 12px 28px rgba(0,0,0,.45);
+}
+#mobile-nav-menu a {
+  min-height: 44px; padding: 0 12px; display: flex; align-items: center;
+  color: var(--text-dim); text-decoration: none; border-radius: 4px; white-space: nowrap;
+}
+#mobile-nav-menu a:hover, #mobile-nav-menu a:focus-visible {
+  color: var(--blue-lt); background: rgba(59,130,246,.12); outline: none;
+}
+.mobile-label { display: none; }
 @media (max-width: 640px) {
   #header-inner { padding: 0 14px; }
   #header-brand { font-size: 15px; }
-  #header-right { gap: 12px; }
+  #header-right { gap: 7px; }
   .hide-narrow { display: none; }
+  #mobile-nav { display: block; }
+  .desktop-label { display: none; }
+  .mobile-label { display: inline; }
   #last-updated, #header-divider { display: none; }
+}
+@media (max-width: 390px) {
+  #header-inner { padding-left: 10px; padding-right: max(10px, env(safe-area-inset-right, 0px)); }
+  #header-left { gap: 6px; }
+  #header-brand { max-width: 92px; }
 }
 #header-divider { width: 1px; height: 20px; background: var(--border); }
 #status-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); transition: background 0.3s; }
@@ -338,34 +370,42 @@ table.ht .ht-muted { color: var(--muted); }
 .tl-label { color: var(--text-dim); }
 .tl-count { color: var(--text); font-weight: 500; min-width: 28px; text-align: right; }
 </style>
+<link rel="stylesheet" href="/v1-dashboard.css">
 </head>
-<body>
+<body class="v1-dashboard">
 
 <!-- ── HEADER ──────────────────────────────────────────────────── -->
 <div id="header">
  <div id="header-inner">
   <div id="header-left">
-    <!-- Hub logomark -->
-    <svg viewBox="0 0 52 34" height="32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <line x1="4"  y1="16" x2="23" y2="16" stroke="#60a5fa" stroke-width="2.2"/>
-      <line x1="4"  y1="22" x2="23" y2="20" stroke="#60a5fa" stroke-width="1.6" opacity="0.65"/>
-      <circle cx="30" cy="17" r="15" fill="#0a1f3d" stroke="#3b82f6" stroke-width="2.2"/>
-      <circle cx="30" cy="17" r="8.5" fill="#3b82f6"/>
-      <circle cx="30" cy="17" r="3.2" fill="#bfdbfe"/>
-    </svg>
-    <span id="header-brand">
-      {{BRAND_HEADER}}
-    </span>
+    <span class="v1-brand"><span class="v1-radar-mark" aria-hidden="true"></span><span>Contrail</span></span>
+    <span class="v1-location">Live over Chicagoland</span>
   </div>
   <div id="header-right">
+    <nav class="v1-nav" aria-label="Primary navigation">
+      <a href="/" aria-current="page">Dashboard</a>
+      <a href="/wall">Flight Wall</a>
+      <a href="/feeder/">Feeders</a>
+      <a href="/admin/settings">Settings</a>
+    </nav>
     {{PARENT_LINK}}
     <a id="update-badge" href="#" target="_blank" rel="noopener" title="A newer version is available — click for update instructions"
        style="display:none;font-size:12px;color:var(--amber);text-decoration:none;padding:3px 8px;border:1px solid var(--amber);border-radius:4px;font-weight:600"
        onmouseover="this.style.background='rgba(240,136,62,0.12)'" onmouseout="this.style.background='transparent'">↑ Update</a>
     <a class="hide-narrow" href="{{GRAFANA_URL}}" target="_blank" title="Grafana Receiver Performance" style="font-size:12px;color:var(--text-dim);text-decoration:none;padding:3px 8px;border:1px solid var(--border);border-radius:4px" onmouseover="this.style.color='var(--blue-lt)';this.style.borderColor='var(--blue)'" onmouseout="this.style.color='var(--text-dim)';this.style.borderColor='var(--border)'">📊 Grafana</a>
     <a class="hide-narrow" href="/links" style="font-size:12px;color:var(--text-dim);text-decoration:none;padding:3px 8px;border:1px solid var(--border);border-radius:4px" onmouseover="this.style.color='var(--blue-lt)';this.style.borderColor='var(--blue)'" onmouseout="this.style.color='var(--text-dim)';this.style.borderColor='var(--border)'">🔗 Service Links</a>
+    <a href="/wall" target="_blank" rel="noopener" title="Open full-screen Flight Wall" style="font-size:12px;color:var(--text-dim);text-decoration:none;padding:3px 8px;border:1px solid var(--border);border-radius:4px" onmouseover="this.style.color='var(--blue-lt)';this.style.borderColor='var(--blue)'" onmouseout="this.style.color='var(--text-dim)';this.style.borderColor='var(--border)'"><span class="desktop-label">Flight Wall</span><span class="mobile-label">Wall</span></a>
     <a href="/feeder/" style="font-size:12px;color:var(--text-dim);text-decoration:none;padding:3px 8px;border:1px solid var(--border);border-radius:4px" onmouseover="this.style.color='var(--blue-lt)';this.style.borderColor='var(--blue)'" onmouseout="this.style.color='var(--text-dim)';this.style.borderColor='var(--border)'">Feeders</a>
     <a class="hide-narrow" href="/admin/settings" title="Settings (Cloudflare Access)" style="font-size:12px;color:var(--text-dim);text-decoration:none;padding:3px 8px;border:1px solid var(--border);border-radius:4px" onmouseover="this.style.color='var(--blue-lt)';this.style.borderColor='var(--blue)'" onmouseout="this.style.color='var(--text-dim)';this.style.borderColor='var(--border)'">⚙ Settings</a>
+    <details id="mobile-nav">
+      <summary aria-label="Open navigation menu" aria-controls="mobile-nav-menu" aria-expanded="false">☰</summary>
+      <nav id="mobile-nav-menu" aria-label="More navigation">
+        {{PARENT_LINK_MOBILE}}
+        <a href="{{GRAFANA_URL}}" target="_blank" rel="noopener">📊 Grafana</a>
+        <a href="/links">🔗 Service Links</a>
+        <a href="/admin/settings">⚙ Settings</a>
+      </nav>
+    </details>
     <span id="last-updated">Last updated: —</span>
     <div id="header-divider"></div>
     <div id="status-dot"></div>
@@ -378,28 +418,31 @@ table.ht .ht-muted { color: var(--muted); }
 <!-- ── STATS STRIP ────────────────────────────────────────────── -->
 <div id="stats-strip">
   <div class="stat-card primary">
-    <div class="stat-label">Aircraft Now</div>
+    <span class="v1-stat-icon aircraft" aria-hidden="true"></span>
+    <div class="stat-label">Aircraft live</div>
     <div class="stat-value blue" id="s-now">—</div>
   </div>
   <div class="stat-card">
-    <div class="stat-label">With Position</div>
+    <span class="v1-stat-icon positioned" aria-hidden="true"></span>
+    <div class="stat-label">Positioned</div>
     <div class="stat-value" id="s-pos">—</div>
   </div>
   <div class="stat-card">
-    <div class="stat-label">Max Range</div>
+    <span class="v1-stat-icon range" aria-hidden="true"></span>
+    <div class="stat-label">Maximum range</div>
     <div class="stat-value" id="s-range">—</div>
   </div>
   <div class="stat-card">
-    <div class="stat-label">Msg / Sec</div>
+    <span class="v1-stat-icon messages" aria-hidden="true"></span>
+    <div class="stat-label">Messages/sec</div>
     <div class="stat-value" id="s-rate">—</div>
   </div>
-  <div class="stat-card">
-    <div class="stat-label">SDR Signal</div>
-    <div class="stat-value" id="s-signal">—</div>
-  </div>
-  <div class="stat-card">
-    <div class="stat-label">SDR Noise</div>
-    <div class="stat-value" id="s-noise">—</div>
+  <div class="stat-card receiver-health">
+    <span class="v1-stat-icon health" aria-hidden="true">
+      <svg viewBox="0 0 24 24" focusable="false"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.7-7.5 1.1-1.1a5.5 5.5 0 0 0 0-7.8Z"/></svg>
+    </span>
+    <div class="stat-label">Receiver</div>
+    <div class="stat-value health-value" id="s-health">Checking</div>
   </div>
   <div class="stat-card" id="card-fr24" style="display:none">
     <div class="stat-label">FR24</div>
@@ -413,21 +456,32 @@ table.ht .ht-muted { color: var(--muted); }
       <div class="feeder-status-line"><div class="feeder-dot gray"></div><span>—</span></div>
     </div>
   </div>
+  <div class="stat-card" id="card-uat" style="display:none">
+    <div class="stat-label">978 UAT</div>
+    <div id="s-uat" class="feeder-pill">
+      <div class="feeder-status-line"><div class="feeder-dot gray"></div><span>—</span></div>
+    </div>
+  </div>
 </div>
 
-<!-- ── MAP VIEWER ─────────────────────────────────────────────── -->
+<!-- ── V1 MAP-FIRST HERO ──────────────────────────────────────── -->
+<section class="v1-hero" aria-label="Live radar and nearby aircraft">
+<div class="v1-map-column">
 <div id="map-viewer">
   <div id="tab-bar">
-    <button class="tab active" data-src="/tar1090/?hideSidebar&amp;hideButtons"                     data-label="Live map">✈ Live</button>
-    <button class="tab"        data-src="/tar1090/?hideSidebar&amp;hideButtons&amp;heatmap&amp;realheat" data-label="Heat map">◉ Heat Map</button>
-    <button class="tab"        data-src="/tar1090/?hideSidebar&amp;hideButtons&amp;pTracks"             data-label="Track lines">≋ Tracks</button>
-    <button class="tab"        data-src="/3d/"                                                         data-label="3D Globe">🪐 3D Globe</button>
-    <button class="tab"        data-paths="1" data-mode="lines"                                        data-label="Flight paths">⇲ Paths</button>
-    <button class="tab"        data-paths="1" data-mode="heat"                                         data-label="Path heat map">◍ Path Heat</button>
-    <button class="tab"        data-src="/tar1090/?hideButtons&amp;replay"                              data-label="Replay">▶ Replay</button>
+    <span class="map-view-label">Map view</span>
+    <button class="tab active" data-native="1" data-label="Live radar">Radar</button>
+    <button class="tab"        data-src="/tar1090/?hideSidebar&amp;hideButtons"                     data-label="tar1090 live map">Live map</button>
+    <button class="tab"        data-src="/tar1090/?hideSidebar&amp;hideButtons&amp;heatmap&amp;realheat" data-label="Heat map">Heat map</button>
+    <button class="tab"        data-src="/tar1090/?hideSidebar&amp;hideButtons&amp;pTracks"             data-label="Track lines">Tracks</button>
+    <button class="tab"        data-src="/3d/"                                                         data-label="3D Globe">3D globe</button>
+    <button class="tab"        data-paths="1" data-mode="lines"                                        data-label="Flight paths">Paths</button>
+    <button class="tab"        data-paths="1" data-mode="heat"                                         data-label="Path heat map">Path heat</button>
+    <button class="tab"        data-src="/tar1090/?hideButtons&amp;replay"                              data-label="Replay">Replay</button>
   </div>
   <div id="iframe-wrap">
-    <iframe id="map-iframe" src="/tar1090/?hideSidebar&hideButtons" title="tar1090 live map"></iframe>
+    <div id="native-live-map" class="active" aria-label="Live aircraft radar map"></div>
+    <iframe id="map-iframe" src="about:blank" title="tar1090 live map"></iframe>
     <div id="paths-map"></div>
     <div id="map-overlay">
       <div class="spinner"></div>
@@ -447,6 +501,22 @@ table.ht .ht-muted { color: var(--muted); }
     <a href="/graphs1090/" target="_blank">Graphs</a>
   </div>
 </div>
+</div>
+
+<aside class="panel-card v1-overhead">
+  <div class="panel-header">
+    <span class="panel-title">Overhead now</span>
+    <span class="panel-chevron" aria-hidden="true">›</span>
+    <span id="above-updated" class="visually-hidden"></span>
+  </div>
+  <div class="panel-body">
+    <div class="above-columns" aria-hidden="true">
+      <span>Aircraft</span><span>Altitude</span><span>Distance</span><span>Direction</span>
+    </div>
+    <div id="above-grid" class="above-grid"><div style="color:var(--muted);font-size:12px;padding:16px">Loading…</div></div>
+  </div>
+</aside>
+</section>
 
 <!-- ── PANELS ─────────────────────────────────────────────────── -->
 <div id="panels">
@@ -533,6 +603,12 @@ table.ht .ht-muted { color: var(--muted); }
           <span class="svc-path">/skyaware/</span>
           <span class="svc-open">↗</span>
         </a>
+        <a class="svc-cell" data-svc="uat" href="/uat978/" target="_blank">
+          <span class="svc-icon">📻</span>
+          <span class="svc-name">UAT 978 Map</span>
+          <span class="svc-path">/uat978/</span>
+          <span class="svc-open">↗</span>
+        </a>
         <a class="svc-cell" href="/graphs1090/" target="_blank">
           <span class="svc-icon">📊</span>
           <span class="svc-name">Graphs</span>
@@ -608,57 +684,61 @@ table.ht .ht-muted { color: var(--muted); }
 <div id="military-alert" style="display:none"></div>
 
 <!-- ── SELECTED AIRCRAFT ────────────────────────────────────────── -->
-<div class="panel-card" id="selected-aircraft-card" style="display:none">
+<div class="panel-card v1-selected-aircraft" id="selected-aircraft-card" style="display:none">
   <div class="panel-header">
-    <span class="panel-title">Selected Aircraft</span>
-    <button class="toggle-btn" style="margin-left:auto;padding:2px 8px;font-size:11px" onclick="clearSelectedAircraft()">✕ Close</button>
+    <span class="panel-title">Selected aircraft</span>
+    <span class="selected-status" id="selected-status" aria-live="polite"></span>
+    <button class="selected-close" aria-label="Close selected aircraft details" onclick="clearSelectedAircraft()">×</button>
   </div>
-  <div class="panel-body" style="display:flex;flex-direction:column;gap:12px">
-    <div style="display:flex;gap:16px">
-      <div id="selected-photo" class="above-photo" style="width:120px;height:90px;background-size:cover;background-position:center;border-radius:6px;background-color:#0a1f3d;flex-shrink:0;"></div>
-      <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px">
-        <div id="selected-cs" style="font-size:16px;font-weight:600"></div>
-        <div id="selected-reg-type" style="font-size:12px;color:var(--text-dim)"></div>
-        <div id="selected-op" style="font-size:12px;color:var(--text-dim)"></div>
-        <div id="selected-route" style="font-size:12px;color:var(--blue-lt);font-weight:500"></div>
+  <div class="panel-body selected-layout">
+    <div class="selected-identity">
+      <div id="selected-photo" class="above-photo selected-photo"></div>
+      <div class="selected-copy">
+        <div id="selected-cs"></div>
+        <div id="selected-reg-type"></div>
+        <div id="selected-op"></div>
+        <div id="selected-route"></div>
       </div>
     </div>
-    <div id="selected-telemetry" class="card-stats" style="grid-template-columns:repeat(2,1fr);display:grid;gap:6px 12px;border-top:1px solid var(--border);padding-top:8px">
+    <div id="selected-telemetry" class="selected-telemetry">
       <!-- Live stats -->
     </div>
-    <div id="selected-chart-container" style="border-top:1px solid var(--border);padding-top:8px;margin-top:4px">
+    <div id="selected-chart-container" class="selected-chart">
       <!-- SVG chart -->
     </div>
   </div>
 </div>
 
-<!-- ── ABOVE ME (nearest aircraft) ───────────────────────────────── -->
-<div class="panel-card">
+<!-- ── V1 ANALYTICS OVERVIEW ────────────────────────────────────── -->
+<section class="v1-analytics" aria-label="Dashboard analytics overview">
+<div class="panel-card v1-today">
   <div class="panel-header">
-    <span class="panel-title">Above Me · Nearest Aircraft</span>
-    <span id="above-updated" style="font-size:11px;color:var(--muted)"></span>
-  </div>
-  <div class="panel-body">
-    <div id="above-grid" class="above-grid"><div style="color:var(--muted);font-size:12px">Loading…</div></div>
-  </div>
-</div>
-
-<!-- ── TODAY ─────────────────────────────────────────────────────── -->
-<div class="panel-card">
-  <div class="panel-header">
-    <span class="panel-title">Today</span>
+    <span class="panel-title">Today at a glance</span>
     <span id="today-date" style="font-size:11px;color:var(--muted)"></span>
   </div>
   <div class="panel-body">
-    <div class="today-grid">
-      <div>
-        <div class="s-header">Hourly Activity<span id="hour-sel-chip" class="hour-chip" style="display:none" onclick="clearHourSelection()"></span></div>
-        <svg id="hourly-svg" viewBox="0 0 300 80" preserveAspectRatio="none" width="100%" height="80" style="display:block;cursor:pointer"></svg>
-        <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-top:4px">
-          <span>12 AM</span><span>6 AM</span><span>12 PM</span><span>6 PM</span><span>11 PM</span>
-        </div>
+    <div class="today-chart-wrap">
+      <div class="today-chart-head">
+        <span class="s-header">Hourly activity</span>
+        <button id="hour-sel-chip" class="hour-chip" style="display:none" onclick="clearHourSelection()"></button>
       </div>
-      <div>
+      <div class="today-chart-stage">
+        <svg id="hourly-svg" viewBox="0 0 600 180" preserveAspectRatio="none" role="img" aria-label="Hourly aircraft activity. Use left and right arrow keys to inspect hours." tabindex="0"></svg>
+        <div id="hourly-tooltip" class="chart-tooltip" hidden></div>
+      </div>
+      <div class="today-axis" aria-hidden="true">
+        <span>12 AM</span><span>4 AM</span><span>8 AM</span><span>12 PM</span><span>4 PM</span><span>8 PM</span><span>11 PM</span>
+      </div>
+    </div>
+    <div class="today-summary" aria-label="Today summary">
+      <div><strong id="td-total-seen">—</strong><span>Aircraft today</span></div>
+      <div><strong id="td-peak-hour">—</strong><span id="td-peak-key">Peak hour</span></div>
+      <div><strong id="td-busiest-time">—</strong><span>Busiest time</span></div>
+    </div>
+    <details class="today-details">
+      <summary>Aircraft mix and daily records</summary>
+      <div class="today-grid">
+        <div>
         <div class="s-header">Aircraft Types</div>
         <div id="type-breakdown">
           <div class="type-bar-row">
@@ -682,15 +762,8 @@ table.ht .ht-muted { color: var(--muted); }
             <span class="type-bar-count" id="tb-unk-n">—</span>
           </div>
         </div>
-        <div style="margin-top:16px;display:grid;grid-template-columns:1fr 1fr;gap:8px">
-          <div class="rec-card">
-            <div class="rec-card-key">Total Seen</div>
-            <div class="rec-card-val" id="td-total-seen">—</div>
-          </div>
-          <div class="rec-card">
-            <div class="rec-card-key" id="td-peak-key">Peak Hour</div>
-            <div class="rec-card-val" id="td-peak-hour">—</div>
-          </div>
+        </div>
+        <div class="today-records">
           <div class="rec-card">
             <div class="rec-card-key">Max Altitude</div>
             <div class="rec-card-val" id="td-max-alt">—</div>
@@ -701,28 +774,64 @@ table.ht .ht-muted { color: var(--muted); }
           </div>
         </div>
       </div>
-    </div>
+    </details>
   </div>
 </div>
 
+<div class="v1-support-grid">
+  <article class="panel-card analytics-card station-signal-card">
+    <div class="panel-header"><span class="panel-title">Station signal</span></div>
+    <div class="panel-body" id="station-signal-body">
+      <div class="signal-row"><span>Signal</span><svg id="spark-signal" viewBox="0 0 100 24" aria-hidden="true"></svg><strong id="station-signal">—</strong></div>
+      <div class="signal-row"><span>Messages/sec</span><svg id="spark-rate" viewBox="0 0 100 24" aria-hidden="true"></svg><strong id="station-rate">—</strong></div>
+      <div class="signal-row"><span>Noise floor</span><svg id="spark-noise" viewBox="0 0 100 24" aria-hidden="true"></svg><strong id="station-noise">—</strong></div>
+      <div class="signal-row station-health-row"><span>Health / uptime</span><span id="station-health-dot" class="network-dot"></span><strong id="station-uptime">Checking</strong></div>
+    </div>
+  </article>
+
+  <article class="panel-card analytics-card">
+    <div class="panel-header"><span class="panel-title">Notable flights</span></div>
+    <div class="panel-body compact-list" id="notable-flights"><div class="analytics-empty">Waiting for nearby aircraft…</div></div>
+  </article>
+
+  <article class="panel-card analytics-card">
+    <div class="panel-header"><span class="panel-title">Receiver network</span></div>
+    <div class="panel-body" id="receiver-network"><div class="analytics-empty">Checking receiver network…</div></div>
+  </article>
+
+  <article class="panel-card analytics-card">
+    <div class="panel-header"><span class="panel-title">Routes passing nearby</span></div>
+    <div class="panel-body compact-list" id="nearby-routes"><div class="analytics-empty">Route data is accumulating…</div></div>
+  </article>
+</div>
+</section>
+
 <!-- ── RECORDS ────────────────────────────────────────────────────── -->
-<div class="panel-card">
+<div class="panel-card v1-records">
   <div class="panel-header">
     <span class="panel-title">Records</span>
-    <div class="toggle-group" id="rec-tabs">
-      <button class="toggle-btn" onclick="switchRecordPeriod('today')">Today</button>
-      <button class="toggle-btn" onclick="switchRecordPeriod('week')">Weekly</button>
-      <button class="toggle-btn" onclick="switchRecordPeriod('month')">Monthly</button>
-      <button class="toggle-btn" onclick="switchRecordPeriod('year')">Yearly</button>
-      <button class="toggle-btn active" onclick="switchRecordPeriod('all')">All Time</button>
+    <div class="toggle-group" id="rec-tabs" role="tablist" aria-label="Records period">
+      <button class="toggle-btn" role="tab" aria-selected="false" onclick="switchRecordPeriod('today')">Today</button>
+      <button class="toggle-btn" role="tab" aria-selected="false" onclick="switchRecordPeriod('week')">Weekly</button>
+      <button class="toggle-btn" role="tab" aria-selected="false" onclick="switchRecordPeriod('month')">Monthly</button>
+      <button class="toggle-btn" role="tab" aria-selected="false" onclick="switchRecordPeriod('year')">Yearly</button>
+      <button class="toggle-btn active" role="tab" aria-selected="true" onclick="switchRecordPeriod('all')">All Time</button>
     </div>
   </div>
   <div class="panel-body">
+    <div id="records-scope" class="records-scope" aria-live="polite">
+      <strong>All-time records</strong><span>Best observations retained by this receiver.</span>
+    </div>
     <div class="rec-grid" id="records-grid"></div>
   </div>
 </div>
 
 <!-- ── TOP LISTS ──────────────────────────────────────────────────── -->
+<section class="v1-rankings" aria-label="Traffic rankings">
+<div class="v1-section-heading">
+  <div><span class="v1-section-kicker">Traffic intelligence</span><h2>Rankings</h2></div>
+  <p>Explore the routes, operators, aircraft, countries, and airports observed by this receiver.</p>
+</div>
 <div class="toplists-grid">
   <div class="panel-card">
     <div class="panel-header">
@@ -789,9 +898,10 @@ table.ht .ht-muted { color: var(--muted); }
     <div class="panel-body" id="top-airports"><div style="color:var(--muted);font-size:12px">Loading…</div></div>
   </div>
 </div>
+</section>
 
 <!-- ── INTERESTING AIRCRAFT ───────────────────────────────────────── -->
-<div class="panel-card">
+<div class="panel-card v1-interesting">
   <div class="panel-header">
     <span class="panel-title">Interesting Aircraft</span>
     <div class="toggle-group" id="interesting-tabs" style="margin-left:auto">
@@ -807,29 +917,53 @@ table.ht .ht-muted { color: var(--muted); }
 </div>
 
 <!-- ── HISTORY ────────────────────────────────────────────────────── -->
-<div class="panel-card">
+<div class="panel-card v1-history">
   <div class="panel-header">
-    <span class="panel-title">HISTORY</span>
-    <div class="toggle-group" id="hist-tabs">
-      <button class="toggle-btn active" onclick="switchHistTab('daily')">Daily</button>
-      <button class="toggle-btn"        onclick="switchHistTab('monthly')">Monthly</button>
-      <button class="toggle-btn"        onclick="switchHistTab('yearly')">Yearly</button>
+    <span class="panel-title">History</span>
+    <div class="toggle-group" id="hist-tabs" role="tablist" aria-label="History period">
+      <button class="toggle-btn active" role="tab" aria-selected="true" aria-controls="hist-panel-daily" onclick="switchHistTab('daily')">Daily</button>
+      <button class="toggle-btn" role="tab" aria-selected="false" aria-controls="hist-panel-monthly" onclick="switchHistTab('monthly')">Monthly</button>
+      <button class="toggle-btn" role="tab" aria-selected="false" aria-controls="hist-panel-yearly" onclick="switchHistTab('yearly')">Yearly</button>
     </div>
   </div>
   <div class="panel-body">
+    <div id="hist-summary" class="history-summary" aria-live="polite"></div>
     <div id="hist-chart-wrap" style="display:none;margin-bottom:18px">
-      <div class="chart-label" id="hist-chart-label">MAX AIRCRAFT OVERHEAD — PER DAY</div>
-      <svg id="hist-svg" viewBox="0 0 600 90" preserveAspectRatio="none" width="100%" height="90" style="display:block"></svg>
+      <div class="history-chart-head">
+        <div>
+          <div class="chart-label" id="hist-chart-label">PEAK OVERHEAD — PER DAY</div>
+          <div id="hist-point-detail" class="history-point-detail">Focus or select a point to inspect a period.</div>
+        </div>
+        <label class="history-metric-control">Trend metric
+          <select id="hist-metric" onchange="setHistMetric(this.value)">
+            <option value="max_aircraft">Peak overhead</option>
+            <option value="total_seen">Aircraft observed / aircraft-days</option>
+            <option value="commercial_count">Avg concurrent commercial</option>
+            <option value="ga_count">Avg concurrent GA</option>
+            <option value="military_count">Avg concurrent military</option>
+            <option value="max_altitude">Maximum altitude</option>
+            <option value="max_speed">Maximum speed</option>
+          </select>
+        </label>
+      </div>
+      <svg id="hist-svg" viewBox="0 0 600 110" preserveAspectRatio="none" role="group" aria-label="Historical trend chart" width="100%" height="110"></svg>
     </div>
-    <div id="hist-panel-daily"><div style="color:var(--muted);font-size:12px">Loading…</div></div>
-    <div id="hist-panel-monthly" style="display:none"></div>
-    <div id="hist-panel-yearly"  style="display:none"></div>
+    <div id="hist-panel-daily" role="tabpanel"><div style="color:var(--muted);font-size:12px">Loading…</div></div>
+    <div id="hist-panel-monthly" role="tabpanel" style="display:none"></div>
+    <div id="hist-panel-yearly" role="tabpanel" style="display:none"></div>
   </div>
 </div>
 
 <div style="height:24px"></div>
 
 </main>
+
+<nav class="v1-mobile-nav" aria-label="Primary mobile navigation">
+  <a href="/" aria-current="page"><span>◉</span><span>Radar</span></a>
+  <a href="/wall"><span>▥</span><span>Wall</span></a>
+  <a href="/feeder/"><span>⌁</span><span>Feeders</span></a>
+  <a href="/links"><span>•••</span><span>More</span></a>
+</nav>
 
 <style>
 /* Above Me */
@@ -871,6 +1005,87 @@ function fmtNum(n) {
 
 let _firstLoad = true;
 let _installedFeeders = { fr24: false, piaware: false };
+const _stationHistory = { signal: [], rate: [], noise: [] };
+
+function safeText(value) {
+  return String(value ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]);
+}
+
+function formatUptime(seconds) {
+  if (!Number.isFinite(Number(seconds)) || Number(seconds) < 0) return 'Healthy';
+  const mins = Math.floor(Number(seconds) / 60);
+  const days = Math.floor(mins / 1440);
+  const hours = Math.floor((mins % 1440) / 60);
+  const rem = mins % 60;
+  return days ? `${days}d ${hours}h ${rem}m` : hours ? `${hours}h ${rem}m` : `${rem}m`;
+}
+
+function renderMiniSparkline(id, values, color) {
+  const svg = $(id);
+  if (!svg) return;
+  if (values.length < 2) {
+    svg.innerHTML = '<line x1="0" y1="18" x2="100" y2="18" class="spark-placeholder"/>';
+    return;
+  }
+  const min = Math.min(...values), max = Math.max(...values);
+  const span = max - min || 1;
+  const points = values.map((v, i) => `${(i / (values.length - 1) * 100).toFixed(1)},${(21 - ((v - min) / span) * 17).toFixed(1)}`).join(' ');
+  svg.innerHTML = `<polyline points="${points}" fill="none" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+}
+
+function recordStationSample(key, value, sparkId, color) {
+  if (!Number.isFinite(Number(value))) return;
+  const values = _stationHistory[key];
+  values.push(Number(value));
+  if (values.length > 30) values.shift();
+  renderMiniSparkline(sparkId, values, color);
+}
+
+function renderReceiverNetwork(d) {
+  const el = $('receiver-network');
+  if (!el) return;
+  const sources = [
+    ['1090 MHz receiver', d?.receivers?.adsb?.status || 'unknown'],
+    ...(d?.receivers?.uat?.installed ? [['978 MHz UAT', d.receivers.uat.status || 'unknown']] : []),
+    ...Object.entries(d?.feeders || {}).filter(([, f]) => f).map(([name, f]) => [name.toUpperCase(), f.status || 'unknown']),
+  ];
+  const healthy = sources.filter(([, status]) => ['connected', 'idle'].includes(String(status).toLowerCase())).length;
+  el.innerHTML = `<div class="network-summary"><span class="network-check" aria-hidden="true">✓</span><div><strong>Contrail receiver</strong><span>${healthy} of ${sources.length} sources ready</span></div><strong>${sources.length ? Math.round(healthy / sources.length * 100) : 0}%</strong></div>
+    <div class="network-sources">${sources.slice(0, 8).map(([name, status]) => `<span title="${safeText(status)}"><i class="network-dot ${['connected','idle'].includes(String(status).toLowerCase()) ? 'green' : 'amber'}"></i>${safeText(name)}</span>`).join('')}</div>`;
+}
+
+function renderNearbyRoutes(routes) {
+  const el = $('nearby-routes');
+  if (!el) return;
+  const rows = (routes || []).filter(r => r?.label && r?.count).slice(0, 4);
+  if (!rows.length) {
+    el.innerHTML = '<div class="analytics-empty">No validated nearby routes yet today.</div>';
+    return;
+  }
+  const max = Math.max(...rows.map(r => r.count), 1);
+  el.innerHTML = rows.map(r => `<div class="route-summary-row"><span>${safeText(r.label.replace('→', ' → '))}</span><div><i style="width:${Math.max(8, r.count / max * 100)}%"></i></div><strong>${fmtNum(r.count)}</strong></div>`).join('');
+}
+
+function renderNotableFlights(list) {
+  const el = $('notable-flights');
+  if (!el) return;
+  const scored = [...(list || [])].map(ac => ({
+    ac,
+    score: (['military','government','police','helicopter'].includes(ac.display_category) ? 100 : 0)
+      + (ac.origin && ac.destination ? 20 : 0) + (Number(ac.alt_baro) || 0) / 10000
+      + (Number(ac.gs) || 0) / 500,
+  })).sort((a, b) => b.score - a.score).slice(0, 4);
+  if (!scored.length) {
+    el.innerHTML = '<div class="analytics-empty">No notable nearby flights right now.</div>';
+    return;
+  }
+  el.innerHTML = scored.map(({ ac }) => {
+    const identity = ac.flight || ac.registration || ac.hex;
+    const route = ac.origin && ac.destination ? `${ac.origin} → ${ac.destination}` : `${Math.round(ac.dist_nm || 0)} nm away`;
+    const meta = [ac.type, ac.display_category && ac.display_category !== 'unknown' ? ac.display_category : null].filter(Boolean).join(' · ');
+    return `<div class="notable-row"><div><strong>${safeText(identity)}</strong><small>${safeText(meta || 'Aircraft')}</small></div><span>${safeText(route)}</span><b>${Number.isFinite(Number(ac.alt_baro)) ? `FL${Math.round(Number(ac.alt_baro) / 100)}` : '—'}</b></div>`;
+  }).join('');
+}
 
 function animateCount(el, to) {
   if (!_firstLoad) { el.textContent = fmtNum(to); return; }
@@ -888,8 +1103,16 @@ function animateCount(el, to) {
 let lastSuccessTs = 0;
 function updateStatusDot() {
   const dot = $('status-dot');
+  const health = $('s-health');
   const age = Date.now() - lastSuccessTs;
-  dot.className = age < 35000 ? 'green' : age < 90000 ? 'amber' : 'red';
+  const state = age < 35000 ? 'green' : age < 90000 ? 'amber' : 'red';
+  dot.className = state;
+  if (health) {
+    health.textContent = state === 'green' ? 'Healthy' : state === 'amber' ? 'Delayed' : 'Offline';
+    health.className = `stat-value health-value ${state}`;
+  }
+  const stationDot = $('station-health-dot');
+  if (stationDot) stationDot.className = `network-dot ${state}`;
 }
 setInterval(updateStatusDot, 5000);
 
@@ -918,6 +1141,22 @@ function renderFeeder(el, data, name) {
     ${sub ? `<div class="feeder-sub">${sub}</div>` : ''}`;
 }
 
+function renderReceiver(el, data) {
+  if (!data) {
+    el.innerHTML = `<div class="feeder-status-line"><div class="feeder-dot gray"></div><span style="color:var(--muted);font-size:13px">no data</span></div>`;
+    return;
+  }
+  const status = String(data.status || 'unknown').toLowerCase();
+  const cls = status === 'connected' ? 'green'
+    : status === 'offline' ? 'red'
+      : status === 'unknown' || status === 'not_installed' ? 'gray' : 'amber';
+  const label = status === 'idle' ? 'ready · idle' : status.replace('_', ' ');
+  const sub = status === 'idle' ? 'no recent traffic' : data.band || '';
+  el.innerHTML = `
+    <div class="feeder-status-line"><div class="feeder-dot ${cls}"></div><span>${label}</span></div>
+    ${sub ? `<div class="feeder-sub">${sub}</div>` : ''}`;
+}
+
 // ── Live stats poll ────────────────────────────────────────────
 async function pollLive() {
   const ctrl = new AbortController();
@@ -932,15 +1171,13 @@ async function pollLive() {
     $('s-range').textContent = d.max_range_nm != null ? `${d.max_range_nm} nm` : '—';
     $('s-rate').textContent  = d.msg_rate     != null ? d.msg_rate.toFixed(1)  : '—';
 
-    $('s-signal').textContent = d.signal != null ? `${d.signal.toFixed(1)} dBFS` : '—';
-    $('s-noise').textContent  = d.noise != null  ? `${d.noise.toFixed(1)} dBFS`  : '—';
-
-    if (d.signal != null) {
-      $('s-signal').className = 'stat-value ' + (d.signal > -15 ? 'green' : d.signal > -25 ? 'blue' : 'amber');
-    }
-    if (d.noise != null) {
-      $('s-noise').className = 'stat-value ' + (d.noise < -35 ? 'green' : d.noise < -28 ? 'blue' : 'amber');
-    }
+    $('station-signal').textContent = d.signal != null ? `${d.signal.toFixed(1)} dBFS` : '—';
+    $('station-rate').textContent = d.msg_rate != null ? d.msg_rate.toFixed(1) : '—';
+    $('station-noise').textContent = d.noise != null ? `${d.noise.toFixed(1)} dBFS` : '—';
+    recordStationSample('signal', d.signal, 'spark-signal', 'var(--v1-teal)');
+    recordStationSample('rate', d.msg_rate, 'spark-rate', 'var(--v1-blue)');
+    recordStationSample('noise', d.noise, 'spark-noise', 'var(--v1-amber)');
+    renderReceiverNetwork(d);
 
     const fr24Installed = _installedFeeders.fr24;
     const fr24Ok = d.feeders?.fr24 && d.feeders.fr24.status === 'connected';
@@ -951,6 +1188,10 @@ async function pollLive() {
     const piawareOk = d.feeders?.piaware && d.feeders.piaware.status === 'connected';
     $('card-piaware').style.display = (piawareInstalled && !piawareOk) ? '' : 'none';
     renderFeeder($('s-piaware'),d.feeders?.piaware,'piaware');
+
+    const uat = d.receivers?.uat;
+    $('card-uat').style.display = uat?.installed ? '' : 'none';
+    renderReceiver($('s-uat'), uat);
 
     setUpdatedAt();
     _firstLoad = false;
@@ -974,6 +1215,8 @@ function renderStats(d, period) {
   // Two-bar chart: last-15-min actual vs. total-avg-per-15-min
   const v1 = d.last_15min?.messages || 0;                   // 15-min actual
   const uptimeSecs = d.uptime_seconds || ((d.total?.end || 0) - (d.total?.start || 0)) || 1;
+  const uptime = $('station-uptime');
+  if (uptime) uptime.textContent = formatUptime(uptimeSecs);
   const v2 = ((d.total?.messages || 0) / uptimeSecs) * 900; // total avg, normalised to a 15-min window
 
   const maxV  = Math.max(v1, v2, 1);  // shared scale, never zero
@@ -1072,8 +1315,10 @@ document.querySelectorAll('.tab').forEach(tab => {
     document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
     tab.classList.add('active');
 
-    if (tab.dataset.paths) { showPaths(tab.dataset.mode || 'lines'); return; }
+    if (tab.dataset.native) { showNativeRadar(); return; }
+    if (tab.dataset.paths) { hideNativeRadar(); showPaths(tab.dataset.mode || 'lines'); return; }
 
+    hideNativeRadar();
     hidePaths();
     const src = tab.dataset.src;
     showOverlay();
@@ -1090,6 +1335,200 @@ document.querySelectorAll('.tab').forEach(tab => {
 let pathsMap = null, pathsLayer = null, heatLayer = null, pathsTimer = null;
 let pathsMode = 'lines', pathsData = null;
 const STATION = { lat: null, lon: null };  // populated from the API's station field
+
+// ── Native v1 live radar map ───────────────────────────────────
+let nativeRadarMap = null;
+let nativeStationMarker = null;
+let nativeRangeLayers = [];
+const nativeAircraftLayers = new Map();
+const nativeTrails = new Map();
+const nativeAircraftData = new Map();
+let nativeRadarTimer = null;
+let nativeTar1090MarkerLibraryPromise = null;
+
+function nativeAircraftClass(ac) {
+  const flight = String(ac.flight || '').trim();
+  const hex = String(ac.hex || '').toLowerCase();
+  const category = String(ac.category || '').toUpperCase();
+  if (category === 'A7') return 'helicopter';
+  if (/^(ae|43c|f)/.test(hex) || /^(RCH|REACH|ARMY|NAVY|USAF|PAT|SAM|VENUS|DUKE)/.test(flight)) return 'military';
+  if (/^[A-Z]{2,3}\d/.test(flight)) return 'commercial';
+  if (/^(N\d|[A-Z]-[A-Z])/.test(flight || ac.r || '')) return 'ga';
+  return 'commercial';
+}
+
+function loadNativeTar1090MarkerLibrary() {
+  if (nativeTar1090MarkerLibraryPromise) return nativeTar1090MarkerLibraryPromise;
+  nativeTar1090MarkerLibraryPromise = fetch('/tar1090/', { cache: 'no-store' })
+    .then(response => response.ok ? response.text() : Promise.reject(new Error(`HTTP ${response.status}`)))
+    .then(html => {
+      const match = html.match(/(?:src=["'])(markers_[a-f0-9]+\.js)(?:["'])/i);
+      if (!match) throw new Error('tar1090 marker library not found');
+      return new Promise((resolve, reject) => {
+        if (!window.usp) window.usp = new URLSearchParams();
+        const script = document.createElement('script');
+        script.src = `/tar1090/${match[1]}`;
+        script.onload = resolve;
+        script.onerror = () => reject(new Error('tar1090 marker library failed to load'));
+        document.head.append(script);
+      });
+    })
+    .catch(error => {
+      console.warn('[native radar] tar1090 markers unavailable:', error.message);
+      return false;
+    });
+  return nativeTar1090MarkerLibraryPromise;
+}
+
+function nativeAircraftSvg(category, ac) {
+  if (typeof shapes === 'undefined' || typeof svgShapeToSVG === 'undefined') return '';
+  const designator = String(ac.t || '').trim().toUpperCase();
+  const description = String(ac.desc || '').trim().toUpperCase();
+  const adsbCategory = String(ac.category || '').trim().toUpperCase();
+  let marker = typeof TypeDesignatorIcons !== 'undefined' ? TypeDesignatorIcons[designator] : null;
+  if (!marker && description && typeof TypeDescriptionIcons !== 'undefined') {
+    marker = TypeDescriptionIcons[description] || TypeDescriptionIcons[description.charAt(0)];
+  }
+  if (!marker && typeof CategoryIcons !== 'undefined') marker = CategoryIcons[adsbCategory];
+  if (!marker) marker = ['unknown', 1];
+  const shape = shapes[marker[0]] || shapes.unknown;
+  if (!shape) return '';
+  const svg = svgShapeToSVG(shape, 'currentColor', 'rgba(4,12,18,.78)', .5, marker[1] || 1);
+  return svg.replace('<svg ', `<svg class="v1-plane-silhouette" aria-hidden="true" style="transform:rotate(${Number(ac.track) || 0}deg)" `);
+}
+
+function initNativeRadar(station) {
+  if (nativeRadarMap || !station?.lat || !station?.lon) return;
+  nativeRadarMap = L.map('native-live-map', {
+    zoomControl: true,
+    attributionControl: true,
+    preferCanvas: true
+  }).setView([station.lat, station.lon], 8);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    maxZoom: 19,
+    subdomains: 'abcd',
+    attribution: '&copy; OpenStreetMap contributors &copy; CARTO'
+  }).addTo(nativeRadarMap);
+  nativeStationMarker = L.marker([station.lat, station.lon], {
+    icon: L.divIcon({ className: 'v1-station-marker', iconSize: [18, 18], iconAnchor: [9, 9] }),
+    interactive: false
+  }).addTo(nativeRadarMap);
+  [30, 60, 90, 120].forEach((nm, index) => {
+    nativeRangeLayers.push(L.circle([station.lat, station.lon], {
+      radius: nm * 1852,
+      color: '#4b9cff',
+      weight: 1,
+      opacity: .42,
+      fill: false,
+      dashArray: index === 3 ? '2 5' : null,
+      interactive: false
+    }).addTo(nativeRadarMap));
+  });
+  const legend = L.control({ position: 'bottomleft' });
+  legend.onAdd = () => {
+    const el = L.DomUtil.create('div', 'v1-map-legend');
+    el.innerHTML = '<strong>Contrail Receiver</strong><br>120 nm reference rings';
+    return el;
+  };
+  legend.addTo(nativeRadarMap);
+}
+
+function updateNativeRadar(data) {
+  const station = data.station;
+  if (!station) return;
+  STATION.lat = station.lat;
+  STATION.lon = station.lon;
+  initNativeRadar(station);
+  if (!nativeRadarMap) return;
+  const present = new Set();
+  for (const ac of data.aircraft || []) {
+    if (!Number.isFinite(ac.lat) || !Number.isFinite(ac.lon)) continue;
+    const key = String(ac.hex || ac.r || ac.flight || '');
+    if (!key) continue;
+    present.add(key);
+    if (ac.hex) nativeAircraftData.set(String(ac.hex).toLowerCase(), ac);
+    const position = [ac.lat, ac.lon];
+    const trail = nativeTrails.get(key) || [];
+    const last = trail.at(-1);
+    if (!last || last[0] !== ac.lat || last[1] !== ac.lon) trail.push(position);
+    if (trail.length > 18) trail.shift();
+    nativeTrails.set(key, trail);
+    const category = nativeAircraftClass(ac);
+    const icon = L.divIcon({
+      className: `v1-plane-marker ${category}`,
+      html: nativeAircraftSvg(category, ac),
+      iconSize: [44, 44],
+      iconAnchor: [22, 22]
+    });
+    const label = String(ac.flight || ac.r || ac.hex || 'Aircraft').trim();
+    let entry = nativeAircraftLayers.get(key);
+    if (!entry) {
+      const line = L.polyline(trail, { color: category === 'commercial' ? '#50c7b5' : '#65c982', weight: 1.5, opacity: .72 }).addTo(nativeRadarMap);
+      const marker = L.marker(position, {
+        icon,
+        keyboard: Boolean(ac.hex),
+        title: ac.hex ? `Select ${label}` : label,
+        alt: ac.hex ? `Select aircraft ${label}` : `Aircraft ${label}`
+      }).addTo(nativeRadarMap).bindTooltip(label, { direction: 'top', offset: [0, -18] });
+      if (ac.hex) {
+        marker.on('click', () => {
+          _selectionReturnFocus = marker.getElement();
+          selectAircraft(ac.hex, ac.flight || '');
+        });
+      }
+      entry = { marker, line, hex: String(ac.hex || '').toLowerCase() };
+      nativeAircraftLayers.set(key, entry);
+    } else {
+      entry.marker.setLatLng(position).setIcon(icon);
+      entry.line.setLatLngs(trail);
+      entry.hex = String(ac.hex || '').toLowerCase();
+    }
+    const markerEl = entry.marker.getElement();
+    if (markerEl && ac.hex) {
+      markerEl.setAttribute('aria-label', `Select aircraft ${label}`);
+      markerEl.setAttribute('aria-pressed', String(entry.hex === _selectedHex));
+    }
+    }
+  for (const [key, entry] of nativeAircraftLayers) {
+    if (present.has(key)) continue;
+    nativeRadarMap.removeLayer(entry.marker);
+    nativeRadarMap.removeLayer(entry.line);
+    nativeAircraftLayers.delete(key);
+    nativeTrails.delete(key);
+    if (entry.hex) nativeAircraftData.delete(entry.hex);
+  }
+  syncSelectedAircraftUi();
+  if (_selectedHex) updateSelectedAircraftDetails();
+}
+
+async function pollNativeRadar() {
+  try {
+    await loadNativeTar1090MarkerLibrary();
+    const response = await fetch('/api/adsb/aircraft', { cache: 'no-store' });
+    if (!response.ok) return;
+    updateNativeRadar(await response.json());
+  } catch {}
+}
+
+function showNativeRadar() {
+  hidePaths();
+  clearTimeout(iframeTimer);
+  overlay.classList.add('hidden');
+  iframe.style.visibility = 'hidden';
+  $('native-live-map').classList.add('active');
+  qlLink.href = '/tar1090/';
+  qlLink.textContent = '↗ Open full tar1090 map';
+  pollNativeRadar();
+  clearInterval(nativeRadarTimer);
+  nativeRadarTimer = setInterval(pollNativeRadar, 8_000);
+  setTimeout(() => nativeRadarMap?.invalidateSize(), 50);
+}
+
+function hideNativeRadar() {
+  $('native-live-map').classList.remove('active');
+  iframe.style.visibility = '';
+  clearInterval(nativeRadarTimer);
+}
 
 let outlineLayer = null;
 async function loadOutline() {
@@ -1275,9 +1714,8 @@ function hidePaths() {
   clearTimeout(pathsTimer);
 }
 
-// Start first iframe load overlay/timer
-showOverlay();
-iframeTimer = setTimeout(() => setIframeError('/tar1090'), 8000);
+// Start on the native v1 radar. External map modes load only when selected.
+showNativeRadar();
 
 // Deep-link: open the Paths map (#paths) or Path-heat map (#pathheat) directly
 if (location.hash === '#paths' || location.hash === '#pathheat') {
@@ -1286,7 +1724,7 @@ if (location.hash === '#paths' || location.hash === '#pathheat') {
   if (pt) pt.click();
 }
 
-// ── Service-link availability (fr24 / piaware / planefence) ────
+// ── Service-link availability ───────────────────────────────────
 // Grey out a link when its service isn't running; hide not-installed ones when
 // the admin toggle is on. tar1090/skyaware/graphs are core tools, left as-is.
 async function pollServices() {
@@ -1300,6 +1738,7 @@ async function pollServices() {
       grafana:    d.services?.grafana,
       prometheus: d.services?.prometheus,
       influxdb:   d.services?.influxdb,
+      uat:         d.receivers?.uat,
     };
     _installedFeeders.fr24 = !!d.feeders?.fr24?.installed;
     _installedFeeders.piaware = !!d.feeders?.piaware?.installed;
@@ -1308,7 +1747,8 @@ async function pollServices() {
       if (!cell || !s) continue;
       // planefence carries `detected`; feeders are always probed (detected).
       const detected = s.detected !== false;
-      const running  = s.status === 'connected';
+      const running  = s.status === 'connected' ||
+        (key === 'uat' && (s.status === 'idle' || s.status === 'degraded'));
       cell.classList.toggle('svc-down',   detected && !running);
       cell.classList.toggle('svc-hidden', detected && !s.installed && hide);
     }
@@ -1355,22 +1795,22 @@ const HIST_COLS = {
   ],
   monthly: [
     { label: 'Month',      key: 'month',            cls: 'ht-muted' },
-    { label: 'Max AC',     key: 'max_aircraft',     cls: 'ht-num'   },
-    { label: 'Seen',       key: 'total_seen',       cls: 'ht-num'   },
-    { label: 'Commercial', key: 'commercial_count', cls: 'ht-num'   },
-    { label: 'GA',         key: 'ga_count',         cls: 'ht-num'   },
-    { label: 'Military',   key: 'military_count',   cls: 'ht-num'   },
+    { label: 'Peak overhead', key: 'max_aircraft',  cls: 'ht-num'   },
+    { label: 'Aircraft-days', key: 'total_seen',    cls: 'ht-num'   },
+    { label: 'Avg Commercial', key: 'commercial_count', cls: 'ht-num' },
+    { label: 'Avg GA',     key: 'ga_count',         cls: 'ht-num'   },
+    { label: 'Avg Military', key: 'military_count', cls: 'ht-num'   },
     { label: 'Max Alt',    key: 'max_altitude',     cls: 'ht-num'   },
     { label: 'Max Spd',    key: 'max_speed',        cls: 'ht-num'   },
     { label: 'Days',       key: 'days_tracked',     cls: 'ht-num'   },
   ],
   yearly: [
     { label: 'Year',       key: 'year',             cls: 'ht-muted' },
-    { label: 'Max AC',     key: 'max_aircraft',     cls: 'ht-num'   },
-    { label: 'Seen',       key: 'total_seen',       cls: 'ht-num'   },
-    { label: 'Commercial', key: 'commercial_count', cls: 'ht-num'   },
-    { label: 'GA',         key: 'ga_count',         cls: 'ht-num'   },
-    { label: 'Military',   key: 'military_count',   cls: 'ht-num'   },
+    { label: 'Peak overhead', key: 'max_aircraft',  cls: 'ht-num'   },
+    { label: 'Aircraft-days', key: 'total_seen',    cls: 'ht-num'   },
+    { label: 'Avg Commercial', key: 'commercial_count', cls: 'ht-num' },
+    { label: 'Avg GA',     key: 'ga_count',         cls: 'ht-num'   },
+    { label: 'Avg Military', key: 'military_count', cls: 'ht-num'   },
     { label: 'Max Alt',    key: 'max_altitude',     cls: 'ht-num'   },
     { label: 'Max Spd',    key: 'max_speed',        cls: 'ht-num'   },
     { label: 'Days',       key: 'days_tracked',     cls: 'ht-num'   },
@@ -1385,33 +1825,64 @@ let _hourlyData  = new Array(24).fill(0);
 let _selectedHour = null;
 
 function buildSparkline(hourly) {
-  _hourlyData = hourly;
+  _hourlyData = Array.from({ length: 24 }, (_, i) => Number(hourly?.[i]) || 0);
   const svg = $('hourly-svg');
   if (!svg) return;
-  const W = 300, H = 80;
-  const max  = Math.max(...hourly, 1);
-  const slotW = W / 24;
-  const barW  = slotW - 1;
-  const now   = new Date().getUTCHours();
-  let rects = '';
-  for (let i = 0; i < 24; i++) {
-    const bh    = Math.max(2, Math.round(((hourly[i] || 0) / max) * (H - 4)));
-    const x     = i * slotW + 0.5;
-    const color = i === _selectedHour ? 'var(--blue)'
-                : i === now            ? '#5b8fd6'
-                :                        '#2d4a6f';
-    rects += `<rect class="hour-bar" x="${x.toFixed(1)}" y="${(H - bh).toFixed(1)}" width="${barW.toFixed(1)}" height="${bh}" fill="${color}" rx="1"/>`;
-    // Full-height transparent hit area so even tiny bars are easy to click.
-    rects += `<rect class="hour-hit" data-hour="${i}" x="${(i * slotW).toFixed(1)}" y="0" width="${slotW.toFixed(1)}" height="${H}" fill="transparent"><title>${fmtHour(i)} · ${hourly[i] || 0} peak</title></rect>`;
-  }
-  svg.innerHTML = rects;
+  const W = 600, H = 180, left = 28, right = 10, top = 12, bottom = 12;
+  const chartW = W - left - right, chartH = H - top - bottom;
+  const max = Math.max(..._hourlyData, 1);
+  const point = (v, i) => ({
+    x: left + (i / 23) * chartW,
+    y: top + chartH - (v / max) * chartH,
+  });
+  const points = _hourlyData.map(point);
+  const line = points.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+  const area = `${line} L${points[23].x.toFixed(1)},${H - bottom} L${left},${H - bottom} Z`;
+  const grid = [0, .25, .5, .75, 1].map(f => {
+    const y = (top + chartH - f * chartH).toFixed(1);
+    return `<line x1="${left}" y1="${y}" x2="${W - right}" y2="${y}" class="chart-grid"/><text x="0" y="${+y + 4}" class="chart-y-label">${Math.round(max * f)}</text>`;
+  }).join('');
+  const now = new Date().getUTCHours();
+  const focusHour = _selectedHour ?? now;
+  const focus = points[focusHour];
+  const hits = points.map((p, i) =>
+    `<rect class="hour-hit" data-hour="${i}" x="${(left + (i - .5) / 23 * chartW).toFixed(1)}" y="0" width="${(chartW / 23).toFixed(1)}" height="${H}" fill="transparent"><title>${fmtHour(i)} · ${_hourlyData[i]} peak aircraft</title></rect>`
+  ).join('');
+  svg.innerHTML = `<defs><linearGradient id="hour-area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4b9dff" stop-opacity=".48"/><stop offset="1" stop-color="#4b9dff" stop-opacity=".03"/></linearGradient></defs>${grid}<path d="${area}" class="hour-area"/><path d="${line}" class="hour-line"/>${points.map((p, i) => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${i === focusHour ? 4 : 2.2}" class="hour-point${i === focusHour ? ' active' : ''}"/>`).join('')}${focus ? `<line x1="${focus.x}" y1="${top}" x2="${focus.x}" y2="${H-bottom}" class="hour-guide"/>` : ''}${hits}`;
+  updateHourlyTooltip(focusHour);
   if (!svg._wired) {
     svg.addEventListener('click', e => {
       const hit = e.target.closest('.hour-hit');
       if (hit) selectHour(+hit.dataset.hour);
     });
+    svg.addEventListener('mousemove', e => {
+      const hit = e.target.closest('.hour-hit');
+      if (hit) updateHourlyTooltip(+hit.dataset.hour);
+    });
+    svg.addEventListener('mouseleave', () => updateHourlyTooltip(_selectedHour ?? new Date().getUTCHours()));
+    svg.addEventListener('keydown', e => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End', 'Enter', ' '].includes(e.key)) return;
+      e.preventDefault();
+      let next = _selectedHour ?? new Date().getUTCHours();
+      if (e.key === 'ArrowLeft') next = Math.max(0, next - 1);
+      if (e.key === 'ArrowRight') next = Math.min(23, next + 1);
+      if (e.key === 'Home') next = 0;
+      if (e.key === 'End') next = 23;
+      if (e.key === 'Enter' || e.key === ' ') return selectHour(next);
+      _selectedHour = next;
+      buildSparkline(_hourlyData);
+      applyTodaySelection();
+    });
     svg._wired = true;
   }
+}
+
+function updateHourlyTooltip(hour) {
+  const tip = $('hourly-tooltip');
+  if (!tip || hour == null) return;
+  tip.hidden = false;
+  tip.innerHTML = `<strong>${fmtHour(hour)}</strong><span>${fmtNum(_hourlyData[hour] || 0)} peak aircraft</span>`;
+  tip.style.left = `${Math.max(8, Math.min(78, (hour / 23) * 100))}%`;
 }
 
 function selectHour(i) {
@@ -1453,6 +1924,7 @@ function renderTodayPanel(d) {
     ['td-total-seen','td-peak-hour','td-max-alt','td-max-spd'].forEach(id => {
       const el = $(id); if (el) el.textContent = 'accumulating…';
     });
+    if ($('td-busiest-time')) $('td-busiest-time').textContent = '—';
     return;
   }
 
@@ -1503,8 +1975,10 @@ function applyTodaySelection() {
     if (peakKey) peakKey.textContent = 'Peak Hour';
     setVal('td-peak-hour', slice.peak_hour, fmtHour);
   }
+  setVal('td-busiest-time', useHour ? _selectedHour : slice.peak_hour, fmtHour);
   setVal('td-max-alt', slice.max_altitude, v => `${fmtNum(v)} ft`);
   setVal('td-max-spd', slice.max_speed,    v => `${fmtNum(v)} kts`);
+  renderNearbyRoutes(d.today_routes || []);
 }
 
 // GA callsign detection: N-numbers, raw hex ICAO24 addresses, European registrations
@@ -2008,9 +2482,26 @@ function switchRecordPeriod(period) {
   _recPeriod = period;
   const order = ['today','week','month','year','all'];
   document.querySelectorAll('#rec-tabs .toggle-btn').forEach((btn, i) => {
-    btn.classList.toggle('active', order[i] === period);
+    const selected = order[i] === period;
+    btn.classList.toggle('active', selected);
+    btn.setAttribute('aria-selected', String(selected));
   });
+  renderRecordsScope(period);
   loadRecords(period);
+}
+
+function renderRecordsScope(period) {
+  const el = $('records-scope');
+  if (!el) return;
+  const scopes = {
+    today: ['Today so far', 'Partial UTC day · updates from retained live snapshots.'],
+    week:  ['Weekly records', 'Most recent 7 completed UTC days.'],
+    month: ['Monthly records', 'Most recent 30 completed UTC days.'],
+    year:  ['Yearly records', 'Most recent 365 completed UTC days.'],
+    all:   ['All-time records', 'Best observations retained by this receiver.'],
+  };
+  const [title, detail] = scopes[period] || scopes.all;
+  el.innerHTML = `<strong>${title}</strong><span>${detail}</span>${period === 'today' ? '<span class="history-badge partial">Partial</span>' : ''}`;
 }
 
 async function loadRecords(period) {
@@ -2033,20 +2524,48 @@ async function loadRecords(period) {
 // ── History tabs ────────────────────────────────────────────────
 
 function switchHistTab(tab) {
+  const periodChanged = _histActiveTab !== tab;
+  if (periodChanged) _histSelectedKey = null;
+  _histActiveTab = tab;
   document.querySelectorAll('#hist-tabs .toggle-btn').forEach((btn, i) => {
-    btn.classList.toggle('active', ['daily','monthly','yearly'][i] === tab);
+    const selected = ['daily','monthly','yearly'][i] === tab;
+    btn.classList.toggle('active', selected);
+    btn.setAttribute('aria-selected', String(selected));
   });
   ['daily','monthly','yearly'].forEach(t => {
     const el = $(`hist-panel-${t}`);
     if (el) el.style.display = t === tab ? '' : 'none';
   });
-  if (!_htLoaded[tab]) loadHistTab(tab);
-  else renderHistChart(tab, _htData[tab]);
+  if (periodChanged) $('hist-svg')?.classList.add('history-chart-exit');
+  const render = () => {
+    if (!_htLoaded[tab]) loadHistTab(tab);
+    else renderHistTab(tab, _htData[tab]);
+  };
+  if (periodChanged && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    clearTimeout(switchHistTab._timer);
+    switchHistTab._timer = setTimeout(render, 130);
+  } else {
+    render();
+  }
 }
 
 const HIST_DATEKEY     = { daily: 'date',  monthly: 'month', yearly: 'year' };
 const HIST_DEFAULT_ROWS = { daily: 30, monthly: 9999, yearly: 9999 };
 let _htShowAll = {};
+let _historyOverview = null;
+let _histActiveTab = 'daily';
+let _histMetric = 'max_aircraft';
+let _histSelectedKey = null;
+
+const HIST_METRICS = {
+  max_aircraft:     { label: 'Peak overhead', unit: '' },
+  total_seen:       { label: 'Aircraft observed', periodLabel: 'Aircraft-days', unit: '' },
+  commercial_count: { label: 'Avg concurrent commercial', unit: '' },
+  ga_count:         { label: 'Avg concurrent GA', unit: '' },
+  military_count:   { label: 'Avg concurrent military', unit: '' },
+  max_altitude:     { label: 'Maximum altitude', unit: ' ft' },
+  max_speed:        { label: 'Maximum speed', unit: ' kts' },
+};
 
 const histCurKey = tab => {
   const t = new Date().toISOString().slice(0, 10);
@@ -2070,52 +2589,182 @@ function histFmt(col, v) {
 }
 
 async function loadHistTab(tab) {
-  _htLoaded[tab] = true;
-  const endpoint = tab === 'daily'   ? '/api/stats/daily?days=90'
-                 : tab === 'monthly' ? '/api/stats/monthly?months=24'
-                 :                     '/api/stats/yearly';
+  _histActiveTab = tab;
+  if (_historyOverview) {
+    renderHistTab(tab, _htData[tab]);
+    return;
+  }
   try {
-    const r = await fetch(endpoint);
+    const r = await fetch('/api/stats/history?days=90&months=24');
     if (!r.ok) return;
-    const data = await r.json();
-    _htData[tab] = data;
-    _htSort[tab] = { col: 0, dir: -1 };
-    renderHistTab(tab, data);
+    _historyOverview = await r.json();
+    ['daily', 'monthly', 'yearly'].forEach(period => {
+      _htData[period] = _historyOverview[period].rows;
+      _htSort[period] = { col: 0, dir: -1 };
+      _htLoaded[period] = true;
+    });
+    renderHistTab(tab, _htData[tab]);
   } catch {}
 }
 
 function renderHistTab(tab, data) {
+  _histActiveTab = tab;
+  renderHistorySummary(tab);
   renderHistChart(tab, data);
   if (tab === 'daily') renderHistTable(tab, data);
   else                 renderHistCards(tab, data);
 }
 
-// Trend chart — Max AC per period (the one metric populated for every row,
-// live + backfill — so the line stays continuous across the whole window).
+function historyMetricLabel(tab, metric) {
+  const def = HIST_METRICS[metric] || HIST_METRICS.max_aircraft;
+  return tab === 'daily' ? def.label : (def.periodLabel || def.label);
+}
+
+function historyValue(metric, value) {
+  if (value == null || !Number.isFinite(Number(value))) return 'Unknown';
+  const def = HIST_METRICS[metric] || {};
+  const rendered = Number(value) % 1 ? Number(value).toLocaleString(undefined, { maximumFractionDigits: 1 }) : fmtNum(value);
+  return `${rendered}${def.unit || ''}`;
+}
+
+function historyDelta(comparison, key) {
+  const metric = comparison?.metrics?.[key];
+  if (!metric?.comparable) return '<span class="history-delta neutral">No comparable prior data</span>';
+  const direction = metric.delta > 0 ? 'up' : metric.delta < 0 ? 'down' : 'neutral';
+  const sign = metric.delta > 0 ? '+' : '';
+  const pct = metric.percent == null ? '' : ` · ${metric.percent > 0 ? '+' : ''}${metric.percent}%`;
+  return `<span class="history-delta ${direction}">${sign}${fmtNum(metric.delta)}${pct}</span>`;
+}
+
+function historyCoverageBadges(period) {
+  const current = period?.current;
+  const coverage = current || period?.coverage || {};
+  const badges = [];
+  if (current?.partial) badges.push('<span class="history-badge partial">Partial</span>');
+  const source = coverage.source || period?.coverage?.source;
+  if (source) badges.push(`<span class="history-badge ${safeText(source)}">${safeText(source)}</span>`);
+  const rich = coverage.rich_days ?? period?.coverage?.rich_days;
+  const tracked = coverage.days_tracked ?? coverage.tracked_days ?? period?.coverage?.tracked_days;
+  if (tracked != null) badges.push(`<span class="history-badge coverage">${rich ?? 0}/${tracked} rich days</span>`);
+  return badges.join('');
+}
+
+function renderHistorySummary(tab) {
+  const el = $('hist-summary');
+  const period = _historyOverview?.[tab];
+  if (!el || !period) return;
+  const current = period.current || {};
+  const comparison = period.comparison;
+  const aggregate = comparison?.current || {
+    peak_overhead: current.max_aircraft,
+    aircraft_days: current.total_seen,
+    avg_commercial: current.commercial_count,
+    avg_ga: current.ga_count,
+    avg_military: current.military_count,
+    tracked_days: current.days_tracked || 1,
+  };
+  const aircraftLabel = tab === 'daily' ? 'Aircraft observed' : 'Aircraft-days';
+  const periodLabel = tab === 'daily' ? histTitle(tab, current.date)
+    : tab === 'monthly' ? histTitle(tab, current.month)
+    : current.year;
+  const periodName = { daily: 'day', monthly: 'month', yearly: 'year' }[tab];
+  const mix = [aggregate.avg_commercial, aggregate.avg_ga, aggregate.avg_military]
+    .map(value => value == null ? '—' : Number(value).toLocaleString(undefined, { maximumFractionDigits: 1 }));
+  el.innerHTML = `
+    <div class="history-summary-head">
+      <div><span class="history-kicker">Current ${periodName}</span><strong>${safeText(periodLabel || 'Current period')}</strong></div>
+      <div class="history-badges">${historyCoverageBadges(period)}</div>
+    </div>
+    <div class="history-summary-grid">
+      <div><span>Peak overhead</span><strong>${historyValue('max_aircraft', aggregate.peak_overhead)}</strong>${historyDelta(comparison, 'peak_overhead')}</div>
+      <div><span>${aircraftLabel}</span><strong>${historyValue('total_seen', aggregate.aircraft_days)}</strong>${historyDelta(comparison, 'aircraft_days')}</div>
+      <div><span>Avg concurrent mix</span><strong>C ${mix[0]} · GA ${mix[1]} · M ${mix[2]}</strong><small>Available rich days only</small></div>
+      <div><span>Days tracked</span><strong>${fmtNum(aggregate.tracked_days ?? current.days_tracked ?? 1)}</strong><small>UTC coverage</small></div>
+    </div>`;
+}
+
+function setHistMetric(metric) {
+  if (!HIST_METRICS[metric]) return;
+  _histMetric = metric;
+  _histSelectedKey = null;
+  renderHistChart(_histActiveTab, _htData[_histActiveTab]);
+}
+
 function renderHistChart(tab, data) {
   const wrap = $('hist-chart-wrap'), svg = $('hist-svg'), lbl = $('hist-chart-label');
   if (!wrap || !svg || !data) return;
   const dk  = HIST_DATEKEY[tab];
-  const pts = [...data].filter(r => r[dk] != null).sort((a, b) => a[dk] < b[dk] ? -1 : 1);
-  if (pts.length < 3) { wrap.style.display = 'none'; return; }
+  const pts = [...data].filter(r => r[dk] != null && Number.isFinite(Number(r[_histMetric])))
+    .sort((a, b) => a[dk] < b[dk] ? -1 : 1);
+  if (pts.length < 2) { wrap.style.display = 'none'; return; }
   wrap.style.display = '';
   const unit = tab === 'daily' ? 'DAY' : tab === 'monthly' ? 'MONTH' : 'YEAR';
-  lbl.textContent = `MAX AIRCRAFT OVERHEAD — PER ${unit}`;
+  lbl.textContent = `${historyMetricLabel(tab, _histMetric).toUpperCase()} — PER ${unit}`;
 
-  const W = 600, H = 90;
-  const max   = Math.max(...pts.map(r => r.max_aircraft || 0), 1);
-  const slotW = W / pts.length;
-  const barW  = Math.max(1, slotW - Math.min(2, slotW * 0.25));
+  const W = 600, H = 110, left = 16, right = 16, top = 10, chartBottom = 98;
+  const max   = Math.max(...pts.map(r => Number(r[_histMetric]) || 0), 1);
   const cur   = histCurKey(tab);
-  let rects = '';
-  pts.forEach((r, i) => {
-    const v  = r.max_aircraft || 0;
-    const bh = Math.max(2, Math.round((v / max) * (H - 4)));
-    const x  = i * slotW + (slotW - barW) / 2;
-    const color = r[dk] === cur ? 'var(--blue)' : '#2d4a6f';
-    rects += `<rect x="${x.toFixed(1)}" y="${(H - bh).toFixed(1)}" width="${barW.toFixed(1)}" height="${bh}" fill="${color}" rx="1"><title>${histTitle(tab, r[dk])} · ${v} max overhead</title></rect>`;
+  const chartW = W - left - right;
+  const chartH = chartBottom - top;
+  const points = pts.map((r, i) => {
+    const v  = Number(r[_histMetric]) || 0;
+    return {
+      row: r,
+      x: left + (i / (pts.length - 1)) * chartW,
+      y: chartBottom - (v / max) * chartH,
+      value: v,
+    };
   });
-  svg.innerHTML = rects;
+  const line = points.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+  const area = `${line} L${points.at(-1).x.toFixed(1)},${chartBottom} L${left},${chartBottom} Z`;
+  const grid = [0, .5, 1].map(f => {
+    const y = (chartBottom - f * chartH).toFixed(1);
+    return `<line x1="${left}" y1="${y}" x2="${W - right}" y2="${y}" class="history-grid"/>`;
+  }).join('');
+  const controls = points.map(({ row: r, x, y, value: v }) => {
+    const selected = r[dk] === (_histSelectedKey || cur);
+    const current = r[dk] === cur;
+    const label = `${histTitle(tab, r[dk])} · ${historyValue(_histMetric, v)} ${historyMetricLabel(tab, _histMetric)}`;
+    return `<g class="history-point-control${selected ? ' selected' : ''}${current ? ' current' : ''}" data-key="${r[dk]}" tabindex="${selected ? 0 : -1}" role="button" aria-label="${safeText(label)}" onfocus="inspectHistPoint('${tab}','${r[dk]}')" onclick="inspectHistPoint('${tab}','${r[dk]}')" onkeydown="histPointKey(event,'${tab}','${r[dk]}')"><circle class="history-point-hit" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="10"/><circle class="history-point" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3"/><title>${safeText(label)}</title></g>`;
+  }).join('');
+  svg.classList.remove('history-chart-exit', 'history-chart-enter');
+  svg.innerHTML = `<defs><linearGradient id="history-area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4b9dff" stop-opacity=".34"/><stop offset="1" stop-color="#4b9dff" stop-opacity=".025"/></linearGradient></defs>${grid}<path d="${area}" class="history-area"/><path d="${line}" class="history-line" pathLength="1"/>${controls}`;
+  void svg.getBoundingClientRect();
+  svg.classList.add('history-chart-enter');
+  inspectHistPoint(tab, _histSelectedKey || cur, false);
+}
+
+function inspectHistPoint(tab, key, rerender = true) {
+  const row = _htData[tab]?.find(item => item[HIST_DATEKEY[tab]] === key);
+  const detail = $('hist-point-detail');
+  if (!row || !detail) return;
+  _histSelectedKey = key;
+  detail.textContent = `${histTitle(tab, key)} · ${historyMetricLabel(tab, _histMetric)}: ${historyValue(_histMetric, row[_histMetric])}${row.partial ? ' · Partial' : ''}${row.source ? ` · ${row.source}` : ''}`;
+  if (rerender) {
+    document.querySelectorAll('#hist-svg .history-point-control').forEach(point => {
+      const selected = point.dataset.key === key;
+      point.classList.toggle('selected', selected);
+      point.tabIndex = selected ? 0 : -1;
+    });
+  }
+}
+
+function histPointKey(event, tab, key) {
+  const points = [...document.querySelectorAll('#hist-svg .history-point-control')];
+  const index = points.indexOf(event.currentTarget);
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault();
+    inspectHistPoint(tab, key);
+  } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+    event.preventDefault();
+    const offset = event.key === 'ArrowLeft' ? -1 : 1;
+    const next = points[Math.max(0, Math.min(points.length - 1, index + offset))];
+    if (next) {
+      event.currentTarget.tabIndex = -1;
+      next.tabIndex = 0;
+      next.focus();
+    }
+  }
 }
 
 function renderHistTable(tab, data) {
@@ -2145,7 +2794,8 @@ function renderHistTable(tab, data) {
   const ths = cols.map(c => {
     const oi  = allCols.indexOf(c);
     const cls = oi === sort.col ? (sort.dir === 1 ? 'asc' : 'desc') : '';
-    return `<th class="${cls}" onclick="htSort('${tab}',${oi})">${c.label}</th>`;
+    const ariaSort = oi === sort.col ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none';
+    return `<th class="${cls}" scope="col" aria-sort="${ariaSort}"><button type="button" data-sort-index="${oi}" onclick="htSort('${tab}',${oi})"><span>${c.label}</span><span class="ht-sort-mark" aria-hidden="true"></span></button></th>`;
   }).join('');
 
   const rows = visible.map(row => {
@@ -2161,7 +2811,7 @@ function renderHistTable(tab, data) {
     ? `<div class="ht-more"><button class="toggle-btn" onclick="histToggleAll('${tab}')">${showAll ? 'Show less' : `Show all ${sorted.length}`}</button></div>`
     : '';
 
-  el.innerHTML = `<div class="ht-wrap"><table class="ht"><thead><tr>${ths}</tr></thead><tbody>${rows}</tbody></table></div>${more}`;
+  el.innerHTML = `<div class="ht-scroll-cue" aria-hidden="true">Swipe horizontally for more columns <span>→</span></div><div class="ht-wrap" role="region" aria-label="Daily history, horizontally scrollable" tabindex="0"><table class="ht"><thead><tr>${ths}</tr></thead><tbody>${rows}</tbody></table></div>${more}`;
 }
 
 function renderHistCards(tab, data) {
@@ -2184,8 +2834,9 @@ function renderHistCards(tab, data) {
       if (disp == null) return '';
       return `<div class="hc-row"><span class="hc-k">${c.label}</span><span class="hc-v">${disp}</span></div>`;
     }).join('');
-    const tag = isCur ? ' <span class="hc-cur-tag">now</span>' : '';
-    return `<div class="hist-card${isCur ? ' hist-card-cur' : ''}"><div class="hc-title"><span>${histTitle(tab, r[dk])}</span>${tag}</div>${body}</div>`;
+    const tag = isCur ? ' <span class="hc-cur-tag">partial</span>' : '';
+    const source = r.source ? `<span class="history-badge ${safeText(r.source)}">${safeText(r.source)}</span>` : '';
+    return `<div class="hist-card${isCur ? ' hist-card-cur' : ''}"><div class="hc-title"><span>${histTitle(tab, r[dk])}</span><span>${tag}${source}</span></div>${body}</div>`;
   }).join('') + '</div>';
 }
 
@@ -2199,6 +2850,9 @@ function htSort(tab, colIdx) {
   if (s.col === colIdx) s.dir *= -1;
   else { s.col = colIdx; s.dir = -1; }
   renderHistTable(tab, _htData[tab]);
+  setTimeout(() => {
+    document.querySelector(`#hist-panel-${tab} [data-sort-index="${colIdx}"]`)?.focus();
+  }, 50);
 }
 
 // ── Country flag emoji from ISO-2 ──────────────────────────────
@@ -2235,7 +2889,9 @@ function renderAirportList(rows) {
 function renderAbove(d) {
   const grid = $('above-grid');
   if (!grid) return;
+  wireAboveSelection(grid);
   const list = d?.aircraft || [];
+  renderNotableFlights(list);
   const up = $('above-updated');
   if (up && d?.updated_at) up.textContent = 'Updated ' + new Date(d.updated_at).toLocaleTimeString();
   if (!list.length) { grid.innerHTML = '<div style="color:var(--muted);font-size:12px">No aircraft in range</div>'; return; }
@@ -2245,10 +2901,13 @@ function renderAbove(d) {
     const photo = ac.photo_thumb || ac.photo_url;
     const photoHtml = photo
       ? `<div class="above-photo" style="background-image:url('${photo}')"></div>`
-      : `<div class="above-photo above-photo-empty">✈</div>`;
+      : `<div class="above-photo above-photo-empty"><span class="aircraft-fallback" aria-hidden="true"></span></div>`;
     const typeLine = [ac.manufacturer, ac.type].filter(Boolean).join(' ') || ac.registration || '';
-    const distMi   = ac.dist_nm != null ? (ac.dist_nm * 1.15078).toFixed(1) + ' mi' : '';
-    const alt      = ac.alt_baro != null ? Number(ac.alt_baro).toLocaleString() + ' ft' : '';
+    const dist     = ac.dist_nm != null ? `${Number(ac.dist_nm).toFixed(1)} nm` : '—';
+    const alt      = ac.alt_baro != null ? Number(ac.alt_baro).toLocaleString() + ' ft' : '—';
+    const track    = ac.track != null ? ((Math.round(Number(ac.track)) % 360) + 360) % 360 : null;
+    const points   = ['N','NE','E','SE','S','SW','W','NW'];
+    const direction = track == null ? '—' : points[Math.round(track / 45) % 8];
     let routeHtml = '';
     if (ac.origin && ac.destination) {
       if (ac.progress != null) {
@@ -2269,16 +2928,42 @@ function renderAbove(d) {
           </div>`;
       }
     }
-    return `<div class="above-card">
-      ${photoHtml}
-      <div class="above-info">
-        <div class="above-cs">${fr24Link(cs)}</div>
-        <div class="above-type">${typeLine}</div>
-        <div class="above-meta">${[distMi, alt].filter(Boolean).join(' · ')}</div>
-        ${routeHtml}
+    const hex = String(ac.hex || '').toLowerCase();
+    const selectionAttrs = hex
+      ? ` data-aircraft-hex="${hex}" role="button" tabindex="0" aria-label="Show details for ${safeText(cs)}" aria-pressed="${hex === _selectedHex}"`
+      : '';
+    return `<div class="above-card${hex === _selectedHex ? ' selected' : ''}"${selectionAttrs}>
+      <div class="above-aircraft">
+        ${photoHtml}
+        <div class="above-info">
+          <div class="above-cs"><span class="aircraft-state-dot"></span>${fr24Link(cs)}</div>
+          <div class="above-type">${typeLine}</div>
+          <div class="above-operator">${ac.operator || ac.airline || ''}</div>
+          ${routeHtml}
+        </div>
       </div>
+      <div class="above-metric"><span class="above-mobile-label">Altitude</span>${alt}</div>
+      <div class="above-metric"><span class="above-mobile-label">Distance</span>${dist}</div>
+      <div class="above-direction"><span class="above-mobile-label">Direction</span><strong>${direction}</strong><span>${track == null ? '' : `${String(track).padStart(3, '0')}°`}</span></div>
     </div>`;
   }).join('');
+  syncSelectedAircraftUi();
+}
+
+function wireAboveSelection(grid) {
+  if (grid.dataset.selectionWired === 'true') return;
+  grid.dataset.selectionWired = 'true';
+  const activate = (event, card) => {
+    if (!card?.dataset.aircraftHex || event.target.closest('a, button')) return;
+    if (event.type === 'keydown' && !['Enter', ' '].includes(event.key)) return;
+    if (event.type === 'keydown') event.preventDefault();
+    _selectionReturnFocus = card;
+    const ac = _aboveCache?.aircraft?.find(item =>
+      String(item.hex || '').toLowerCase() === card.dataset.aircraftHex);
+    selectAircraft(card.dataset.aircraftHex, ac?.flight || '');
+  };
+  grid.addEventListener('click', event => activate(event, event.target.closest('.above-card')));
+  grid.addEventListener('keydown', event => activate(event, event.target.closest('.above-card')));
 }
 
 async function pollAbove() {
@@ -2317,7 +3002,7 @@ function renderInteresting(d) {
       const photo = s.image_link;
       const photoHtml = photo
         ? `<div class="int-photo" style="background-image:url('${photo}')"></div>`
-        : `<div class="int-photo int-photo-empty">✈</div>`;
+        : `<div class="int-photo int-photo-empty"><span class="aircraft-fallback" aria-hidden="true"></span></div>`;
       const tags = [s.tag1, s.tag2, s.tag3].filter(Boolean).slice(0, 2).join(' · ');
       const when = s.seen_at ? new Date(s.seen_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
       const title = s.operator || s.registration || s.icao;
@@ -2401,10 +3086,35 @@ async function pollInteresting() {
 let _selectedHex = null;
 let _selectedFlight = '';
 let _pathsData = null;
+let _selectionReturnFocus = null;
+let _selectedLastKnown = null;
+let _selectedLastSeenAt = 0;
+let _selectedPathState = 'idle';
+
+function syncSelectedAircraftUi() {
+  for (const entry of nativeAircraftLayers.values()) {
+    const markerEl = entry.marker.getElement();
+    if (!markerEl) continue;
+    const selected = Boolean(_selectedHex && entry.hex === _selectedHex);
+    markerEl.classList.toggle('selected', selected);
+    markerEl.setAttribute('aria-pressed', String(selected));
+    if (selected) entry.marker.setZIndexOffset(1000);
+    else entry.marker.setZIndexOffset(0);
+  }
+  document.querySelectorAll('.above-card[data-aircraft-hex]').forEach(card => {
+    const selected = Boolean(_selectedHex && card.dataset.aircraftHex === _selectedHex);
+    card.classList.toggle('selected', selected);
+    card.setAttribute('aria-pressed', String(selected));
+  });
+}
 
 async function selectAircraft(hex, flight = '') {
   _selectedHex = hex.toLowerCase();
   _selectedFlight = flight;
+  _selectedLastKnown = null;
+  _selectedLastSeenAt = 0;
+  _selectedPathState = 'loading';
+  syncSelectedAircraftUi();
   
   // Update map iframe to focus on this aircraft in tar1090
   const iframe = $('map-iframe');
@@ -2433,21 +3143,41 @@ async function selectAircraft(hex, flight = '') {
 
   $('selected-aircraft-card').style.display = '';
   updateSelectedAircraftDetails();
+  if (window.innerWidth <= 760) {
+    setTimeout(() => $('selected-aircraft-card')?.scrollIntoView({
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      block: 'start'
+    }), 100);
+  }
   
   // Fetch paths to get the profile chart immediately
+  const requestedHex = _selectedHex;
   try {
     const r = await fetch('/api/adsb/paths');
-    if (r.ok) {
+    if (r.ok && _selectedHex === requestedHex) {
       _pathsData = await r.json();
+      _selectedPathState = 'ready';
+      updateSelectedAircraftDetails();
+    } else if (_selectedHex === requestedHex) {
+      _selectedPathState = 'unavailable';
       updateSelectedAircraftDetails();
     }
-  } catch {}
+  } catch {
+    if (_selectedHex === requestedHex) {
+      _selectedPathState = 'unavailable';
+      updateSelectedAircraftDetails();
+    }
+  }
 }
 
-function clearSelectedAircraft() {
+function clearSelectedAircraft(restoreFocus = true) {
   _selectedHex = null;
   _selectedFlight = '';
+  _selectedLastKnown = null;
+  _selectedLastSeenAt = 0;
+  _selectedPathState = 'idle';
   $('selected-aircraft-card').style.display = 'none';
+  syncSelectedAircraftUi();
   
   const iframe = $('map-iframe');
   if (iframe) {
@@ -2471,6 +3201,22 @@ function clearSelectedAircraft() {
       qlLink.textContent = '↗ Live map';
     }
   }
+  if (restoreFocus) {
+    const target = (_selectionReturnFocus && document.contains(_selectionReturnFocus))
+      ? _selectionReturnFocus
+      : document.querySelector('.above-card[data-aircraft-hex], .v1-plane-marker[tabindex="0"]');
+    target?.focus();
+    if (target && window.innerWidth <= 900) {
+      requestAnimationFrame(() => {
+        const top = Math.max(0, target.getBoundingClientRect().top + window.scrollY - 74);
+        window.scrollTo({
+          top,
+          behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+        });
+      });
+    }
+  }
+  _selectionReturnFocus = null;
 }
 
 // Poll the map iframe for selection changes (same-origin map click sync)
@@ -2525,7 +3271,7 @@ setInterval(() => {
       }
     } else if (isTar1090 && !iframeHex && _selectedHex && !window.location.search.includes('icao=')) {
       // If no plane is selected in the iframe anymore (and we are on a tar1090 map), clear it on our side too
-      clearSelectedAircraft();
+      clearSelectedAircraft(false);
     }
   } catch (e) {
     // Cross-origin or loading state
@@ -2535,31 +3281,63 @@ setInterval(() => {
 function updateSelectedAircraftDetails() {
   if (!_selectedHex) return;
   
-  let ac = null;
+  let liveAc = null;
   if (_aboveCache && _aboveCache.aircraft) {
-    ac = _aboveCache.aircraft.find(a => a.hex.toLowerCase() === _selectedHex);
+    liveAc = _aboveCache.aircraft.find(a => String(a.hex || '').toLowerCase() === _selectedHex);
   }
-  if (!ac && _pathsData && _pathsData.aircraft) {
-    ac = _pathsData.aircraft.find(a => a.hex.toLowerCase() === _selectedHex);
+  if (!liveAc) {
+    const nativeAc = nativeAircraftData.get(_selectedHex);
+    if (nativeAc) {
+      liveAc = {
+        ...nativeAc,
+        registration: nativeAc.registration || nativeAc.r || null,
+        type: nativeAc.type || nativeAc.t || nativeAc.desc || null,
+        vert_rate: nativeAc.vert_rate ?? nativeAc.geom_rate ?? nativeAc.baro_rate ?? null
+      };
+    }
   }
+  if (liveAc) {
+    _selectedLastKnown = { ...(_selectedLastKnown || {}), ...liveAc };
+    _selectedLastSeenAt = Date.now();
+  }
+  const ac = liveAc || _selectedLastKnown;
+  const isLive = Boolean(liveAc);
   
   const hexUpper = _selectedHex.toUpperCase();
   const flightName = ac?.flight || _selectedFlight || hexUpper;
+  _selectedFlight = flightName;
   
   $('selected-cs').textContent = flightName;
+  const status = $('selected-status');
+  status.className = `selected-status ${isLive ? 'live' : 'lost'}`;
+  status.textContent = isLive
+    ? 'Live'
+    : _selectedLastSeenAt
+      ? 'Signal lost · showing last known'
+      : 'Waiting for live data';
   
   const reg = ac?.registration || 'Unknown';
   const type = ac?.type || 'Unknown';
   $('selected-reg-type').textContent = `Reg: ${reg} · Type: ${type}`;
   $('selected-op').textContent = ac?.operator || 'Operator: Unknown';
   
-  if (ac?.route) {
-    $('selected-route').innerHTML = `${ac.route.origin} ➔ ${ac.route.destination} <span style="cursor:pointer;margin-left:8px;font-size:10px;color:var(--muted);text-decoration:underline;user-select:none" onclick="refreshSelectedRoute('${flightName}', '${_selectedHex}')">↻ Refresh</span>`;
-    $('selected-route').style.display = '';
+  const route = ac?.route || (ac?.origin && ac?.destination
+    ? {
+        origin: ac.origin,
+        destination: ac.destination,
+        route_basis: ac.route_basis || null,
+        route_confidence: ac.route_confidence || null
+      }
+    : null);
+  if (route?.origin && route?.destination) {
+    const confidence = route.route_confidence
+      ? `<span class="route-confidence-badge" aria-label="Route confidence: ${safeText(route.route_confidence)}">${safeText(route.route_confidence)}</span>`
+      : '';
+    $('selected-route').innerHTML = `<span>${safeText(route.origin)} → ${safeText(route.destination)}</span>${confidence}<button type="button" id="selected-route-action" onclick="refreshSelectedRoute()">Refresh route</button>`;
   } else {
-    $('selected-route').innerHTML = `<span style="cursor:pointer;font-size:11px;color:var(--blue-lt);text-decoration:underline;user-select:none" onclick="refreshSelectedRoute('${flightName}', '${_selectedHex}')">↻ Find Route</span>`;
-    $('selected-route').style.display = '';
+    $('selected-route').innerHTML = '<button type="button" id="selected-route-action" onclick="refreshSelectedRoute()">Find route</button>';
   }
+  $('selected-route').style.display = '';
 
   const photo = ac?.photo_url || ac?.photo_thumb || null;
   const photoEl = $('selected-photo');
@@ -2568,16 +3346,17 @@ function updateSelectedAircraftDetails() {
     photoEl.innerHTML = '';
   } else {
     photoEl.style.backgroundImage = '';
-    photoEl.innerHTML = '<div class="above-photo-empty" style="display:flex;align-items:center;justify-content:center;height:100%;font-size:36px;color:#2d4a6f">✈</div>';
+    photoEl.innerHTML = '<div class="above-photo-empty selected-photo-empty"><span class="aircraft-fallback" aria-hidden="true"></span></div>';
   }
 
   // Telemetry details
   const alt = ac?.alt_baro != null ? `${Number(ac.alt_baro).toLocaleString()} ft` : 'N/A';
   const speed = ac?.gs != null ? `${Math.round(ac.gs)} kts` : 'N/A';
-  const dist = ac?.dist_nm != null ? `${(ac.dist_nm * 1.15078).toFixed(1)} mi` : 'N/A';
+  const dist = ac?.dist_nm != null ? `${Number(ac.dist_nm).toFixed(1)} nm` : 'N/A';
   const squawk = ac?.squawk || 'N/A';
   const track = ac?.track != null ? `${Math.round(ac.track)}°` : 'N/A';
-  const vertRate = ac?.geom_rate != null ? `${ac.geom_rate} fpm` : 'N/A';
+  const verticalRate = ac?.vert_rate ?? ac?.geom_rate ?? ac?.baro_rate;
+  const vertRate = verticalRate != null ? `${Number(verticalRate).toLocaleString()} fpm` : 'N/A';
 
   $('selected-telemetry').innerHTML = `
     <div class="stat-line"><span>Altitude</span><span class="val">${alt}</span></div>
@@ -2590,10 +3369,12 @@ function updateSelectedAircraftDetails() {
 
   const pathAc = _pathsData && _pathsData.aircraft ? _pathsData.aircraft.find(a => a.hex.toLowerCase() === _selectedHex) : null;
   const chartContainer = $('selected-chart-container');
-  if (pathAc && pathAc.flown_track) {
+  if (pathAc?.flown_track?.length) {
     chartContainer.innerHTML = renderProfileChart(pathAc.flown_track);
+  } else if (_selectedPathState === 'loading') {
+    chartContainer.innerHTML = '<div class="selected-chart-state">Loading trajectory profile…</div>';
   } else {
-    chartContainer.innerHTML = '<div style="color:var(--muted);font-size:11px;text-align:center;padding:10px;">Loading trajectory profile…</div>';
+    chartContainer.innerHTML = '<div class="selected-chart-state">No trajectory profile is available for this aircraft.</div>';
   }
 }
 
@@ -2658,10 +3439,13 @@ function renderProfileChart(points) {
   `;
 }
 
-async function refreshSelectedRoute(callsign, hex) {
+async function refreshSelectedRoute(callsign = _selectedFlight, hex = _selectedHex) {
   try {
-    const el = document.querySelector('#selected-route span');
-    if (el) el.textContent = '↻ Refreshing...';
+    const action = $('selected-route-action');
+    if (action) {
+      action.disabled = true;
+      action.textContent = 'Refreshing…';
+    }
     
     const r = await fetch(`/api/adsb/route/${callsign}/refresh?hex=${hex}`, { method: 'POST' });
     if (r.ok) {
@@ -2685,15 +3469,24 @@ async function refreshSelectedRoute(callsign, hex) {
           ac.route = route;
         }
       }
+      const nativeAc = nativeAircraftData.get(String(hex).toLowerCase());
+      if (nativeAc) nativeAc.route = route;
+      if (_selectedLastKnown) _selectedLastKnown.route = route;
       
       updateSelectedAircraftDetails();
     } else {
-      if (el) el.textContent = '↻ Refresh failed';
+      if (action) {
+        action.disabled = false;
+        action.textContent = 'Refresh failed · Retry';
+      }
     }
   } catch (e) {
     console.error('Failed to refresh route:', e);
-    const el = document.querySelector('#selected-route span');
-    if (el) el.textContent = '↻ Refresh failed';
+    const action = $('selected-route-action');
+    if (action) {
+      action.disabled = false;
+      action.textContent = 'Refresh failed · Retry';
+    }
   }
 }
 
@@ -2744,6 +3537,29 @@ async function checkForUpdate() {
 }
 checkForUpdate();
 setInterval(checkForUpdate, 6 * 3600 * 1000);
+
+/* Compact navigation for narrow screens. Native <details> keeps links usable
+   without JavaScript; these handlers add outside-click and Escape behavior. */
+const mobileNav = document.getElementById('mobile-nav');
+if (mobileNav) {
+  const trigger = mobileNav.querySelector('summary');
+  mobileNav.addEventListener('toggle', () => {
+    trigger.setAttribute('aria-expanded', String(mobileNav.open));
+    trigger.setAttribute('aria-label', mobileNav.open ? 'Close navigation menu' : 'Open navigation menu');
+  });
+  mobileNav.querySelectorAll('a').forEach(link => {
+    link.addEventListener('click', () => { mobileNav.open = false; });
+  });
+  document.addEventListener('click', event => {
+    if (mobileNav.open && !mobileNav.contains(event.target)) mobileNav.open = false;
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && mobileNav.open) {
+      mobileNav.open = false;
+      trigger.focus();
+    }
+  });
+}
 </script>
 <footer style="text-align:center;padding:18px 0 26px;font-size:11px;color:var(--muted)">
   radar-dash v{{VERSION}} · 

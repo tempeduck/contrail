@@ -62,7 +62,7 @@
     "name": "adsb.lol",
     "color": "#e879f9",
     "initials": "LOL",
-    "public_url": "https://adsb.lol/",
+    "public_url": "https://api.adsb.lol/0/my",
     "mlat": true,
     "mlat_status": "active",
     "note": "Via ultrafeeder",
@@ -76,7 +76,7 @@
     "name": "airplanes.live",
     "color": "#22c55e",
     "initials": "AL",
-    "public_url": "https://airplanes.live/",
+    "public_url": "https://airplanes.live/myfeed/",
     "mlat": true,
     "mlat_status": "active",
     "note": "Via ultrafeeder",
@@ -104,27 +104,13 @@
     "name": "TheAirTraffic",
     "color": "#f97316",
     "initials": "AT",
-    "public_url": "https://theairtraffic.com/",
+    "public_url": "https://theairtraffic.com/myip",
     "mlat": true,
     "mlat_status": "active",
     "note": "Via ultrafeeder",
     "detect": {
       "type": "ultrafeeder",
       "match": "theairtraffic"
-    }
-  },
-  {
-    "key": "radarplane",
-    "name": "RadarPlane",
-    "color": "#eab308",
-    "initials": "RP",
-    "public_url": "https://radarplane.com/",
-    "mlat": true,
-    "mlat_status": "active",
-    "note": "Via ultrafeeder",
-    "detect": {
-      "type": "ultrafeeder",
-      "match": "radarplane"
     }
   },
   {
@@ -198,7 +184,8 @@
     "color": "#ef4444",
     "initials": "RB",
     "public_url": "https://www.radarbox.com/station",
-    "mlat": false,
+    "mlat": true,
+    "mlat_status": "active",
     "detect": {
       "type": "docker",
       "container": "airnavradar"
@@ -222,7 +209,7 @@
     "name": "Plane.watch",
     "color": "#3b82f6",
     "initials": "PW",
-    "public_url": "https://plane.watch/",
+    "public_url": "https://atc.plane.watch/",
     "mlat": true,
     "mlat_status": "healthy",
     "detect": {
@@ -243,26 +230,38 @@
     }
   },
   {
-    "key": "adsbone",
-    "name": "ADS-B One",
-    "color": "#484f58",
-    "initials": "A1",
-    "public_url": "https://adsb.one/",
-    "mlat": true,
-    "mlat_status": "active",
-    "note": "Via ultrafeeder",
-    "detect": {
-      "type": "ultrafeeder",
-      "match": "adsb.one"
-    }
-  },
-  {
     "key": "airframes",
     "name": "Airframes",
     "color": "#484f58",
     "initials": "AF",
     "public_url": "https://airframes.io/",
     "mlat": false,
+    "detect": {
+      "type": "static"
+    }
+  },
+  {
+    "key": "adsbiq",
+    "name": "ADSBiq",
+    "color": "#38bdf8",
+    "initials": "IQ",
+    "public_url": "https://adsbiq.com/join",
+    "mlat": true,
+    "mlat_status": "active",
+    "note": "Via ultrafeeder",
+    "detect": {
+      "type": "ultrafeeder",
+      "match": "adsbiq.com"
+    }
+  },
+  {
+    "key": "avioadsb",
+    "name": "AvioADSB",
+    "color": "#06b6d4",
+    "initials": "AV",
+    "public_url": "https://avioadsb.org/dashboard",
+    "mlat": false,
+    "note": "Official host feeder service",
     "detect": {
       "type": "static"
     }

@@ -1,0 +1,468 @@
+/* Flight Wall implementation of the restored V1 dashboard visual language.
+   Presentation only: Wall layouts, state resolution, filtering, and recovery
+   remain owned by wall.html and the validated wall modules. */
+
+body.v1-page.wall-page {
+  --bg: #07131d;
+  --panel: #0d1e2b;
+  --panel2: #132838;
+  --line: rgba(142, 177, 202, .22);
+  --text: #f5f7f8;
+  --muted: #91a4b3;
+  --blue: #4b9dff;
+  --cyan: #57c9bf;
+  --green: #61cf82;
+  --amber: #f0b94e;
+  --red: #f06c67;
+  background:
+    radial-gradient(circle at 48% -18%, rgba(35, 102, 148, .22), transparent 52rem),
+    radial-gradient(circle at 100% 70%, rgba(28, 82, 123, .1), transparent 40rem),
+    var(--bg);
+}
+
+body.wall-page .app {
+  padding: calc(clamp(14px, 1.6vw, 24px) + var(--protection-inset));
+  gap: clamp(10px, 1.2vw, 17px);
+}
+
+body.wall-page header {
+  min-height: 54px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+body.wall-page .brand {
+  gap: 13px;
+}
+
+body.wall-page .mark {
+  width: 38px;
+  height: 38px;
+  border-color: var(--blue);
+  box-shadow: none;
+}
+
+body.wall-page .mark::before,
+body.wall-page .mark::after {
+  top: 50%;
+  left: 50%;
+  border-radius: 50%;
+  background: transparent;
+  transform: translate(-50%, -50%);
+}
+
+body.wall-page .mark::before {
+  width: 23px;
+  height: 23px;
+  border: 2px solid rgba(75, 157, 255, .75);
+}
+
+body.wall-page .mark::after {
+  width: 7px;
+  height: 7px;
+  background: #d7ecff;
+  box-shadow: 0 0 0 5px rgba(75, 157, 255, .22);
+}
+
+body.wall-page h1 {
+  font-size: clamp(20px, 2vw, 31px);
+  font-weight: 680;
+  letter-spacing: -.03em;
+}
+
+body.wall-page .eyebrow {
+  margin-bottom: 2px;
+  color: var(--muted);
+  font-size: clamp(8px, .65vw, 10px);
+  font-weight: 700;
+  letter-spacing: .13em;
+}
+
+body.wall-page .clock {
+  color: var(--text);
+  font-family: "Arial Narrow", "Roboto Condensed", var(--font);
+  letter-spacing: -.02em;
+}
+
+body.wall-page .clock small {
+  color: var(--muted);
+  font-size: 9px;
+}
+
+body.wall-page .icon-btn {
+  position: relative;
+  min-height: 40px;
+  color: transparent;
+  background: rgba(13, 30, 43, .78);
+  border-color: var(--line);
+  border-radius: 7px;
+}
+
+body.wall-page .icon-btn:hover {
+  color: transparent;
+  background: rgba(75, 157, 255, .08);
+  border-color: rgba(75, 157, 255, .55);
+}
+
+body.wall-page #close-settings {
+  color: var(--muted);
+  font-size: 22px;
+}
+
+body.wall-page #close-settings:hover {
+  color: var(--text);
+}
+
+body.wall-page #fullscreen::before,
+body.wall-page #settings::before,
+body.wall-page #schedule-settings::before {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 16px;
+  height: 16px;
+  content: "";
+  color: var(--muted);
+  transform: translate(-50%, -50%);
+}
+
+body.wall-page #fullscreen::before {
+  border: 2px solid currentColor;
+  clip-path: polygon(0 0, 42% 0, 42% 12%, 12% 12%, 12% 42%, 0 42%, 0 0, 100% 0, 100% 42%, 88% 42%, 88% 12%, 58% 12%, 58% 0, 100% 0, 100% 100%, 58% 100%, 58% 88%, 88% 88%, 88% 58%, 100% 58%, 100% 100%, 0 100%, 0 58%, 12% 58%, 12% 88%, 42% 88%, 42% 100%, 0 100%);
+}
+
+body.wall-page #settings::before,
+body.wall-page #schedule-settings::before {
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  box-shadow: 0 -7px 0 -5px currentColor, 0 7px 0 -5px currentColor,
+    7px 0 0 -5px currentColor, -7px 0 0 -5px currentColor;
+}
+
+body.wall-page main {
+  width: 100%;
+  max-width: none;
+  min-height: 0;
+  padding: 0;
+}
+
+body.wall-page #cards {
+  gap: clamp(9px, 1vw, 15px);
+}
+
+body.wall-page .card {
+  gap: clamp(9px, 1.2vw, 18px);
+  padding: clamp(14px, 1.6vw, 24px);
+  background:
+    linear-gradient(145deg, rgba(19, 41, 57, .98), rgba(10, 27, 40, .99));
+  border-color: var(--line);
+  border-radius: clamp(9px, 1vw, 13px);
+  box-shadow: 0 18px 46px rgba(0, 5, 10, .24), inset 0 1px 0 rgba(197, 226, 245, .025);
+}
+
+body.wall-page .card::before {
+  width: 3px;
+  background: var(--cyan);
+}
+
+body.wall-page .logo {
+  border-color: rgba(142, 177, 202, .25);
+  border-radius: 9px;
+  box-shadow: 0 7px 20px rgba(0, 0, 0, .16);
+}
+
+body.wall-page .callsign {
+  font-family: "Arial Narrow", "Roboto Condensed", var(--font);
+  font-weight: 700;
+  letter-spacing: -.035em;
+}
+
+body.wall-page .aircraft {
+  margin-top: 5px;
+  color: var(--muted);
+}
+
+body.wall-page .distance strong {
+  color: var(--text);
+  font-family: "Arial Narrow", "Roboto Condensed", var(--font);
+  font-weight: 650;
+}
+
+body.wall-page .distance span {
+  color: var(--muted);
+  font-size: clamp(8px, .7vw, 11px);
+}
+
+body.wall-page .route {
+  gap: clamp(8px, 1vw, 14px);
+}
+
+body.wall-page .airport {
+  color: #dcecff;
+  font-family: "Arial Narrow", "Roboto Condensed", var(--font);
+  font-weight: 650;
+}
+
+body.wall-page .route-line {
+  height: 3px;
+  background: rgba(142, 177, 202, .18);
+}
+
+body.wall-page .route-fill {
+  background: linear-gradient(90deg, var(--blue), var(--cyan));
+}
+
+body.wall-page .plane {
+  color: var(--blue);
+  filter: drop-shadow(0 0 4px rgba(75, 157, 255, .55));
+}
+
+body.wall-page .metrics,
+body.wall-page .flight-context {
+  gap: 0;
+  overflow: hidden;
+  background: rgba(5, 17, 26, .28);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+
+body.wall-page .flight-context.confidence-only {
+  width: min(100%, 260px);
+  align-self: start;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+body.wall-page .metric,
+body.wall-page .context-item {
+  min-height: clamp(48px, 6vh, 72px);
+  padding: clamp(8px, .85vw, 13px);
+  background: transparent;
+  border: 0;
+  border-right: 1px solid var(--line);
+  border-radius: 0;
+}
+
+body.wall-page .metric:last-child,
+body.wall-page .context-item:last-child {
+  border-right: 0;
+}
+
+body.wall-page .metric label,
+body.wall-page .context-item label {
+  color: var(--muted);
+  font-size: clamp(8px, .62vw, 10px);
+  letter-spacing: .08em;
+}
+
+body.wall-page .metric strong,
+body.wall-page .context-item strong {
+  color: var(--text);
+  font-family: "Arial Narrow", "Roboto Condensed", var(--font);
+  font-weight: 620;
+}
+
+body.wall-page[data-layout="technical"] .card,
+body.wall-page[data-layout="text-only"] .card {
+  background: rgba(10, 27, 40, .96);
+  border-radius: 7px;
+}
+
+body.wall-page[data-layout="arrivals"] .route {
+  padding: clamp(9px, 1vw, 14px);
+  background: rgba(5, 17, 26, .35);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+
+body.wall-page .empty {
+  background:
+    radial-gradient(circle at 50% 42%, rgba(47, 109, 158, .18), transparent 28rem),
+    linear-gradient(145deg, rgba(19, 41, 57, .96), rgba(9, 25, 37, .98));
+  border-color: var(--line);
+  border-radius: 12px;
+  box-shadow: 0 18px 46px rgba(0, 5, 10, .2);
+}
+
+body.wall-page .empty h2 {
+  font-weight: 650;
+  letter-spacing: -.025em;
+}
+
+body.wall-page footer {
+  min-height: 24px;
+  padding-top: 7px;
+  border-top: 1px solid var(--line);
+}
+
+body.wall-page .dot {
+  box-shadow: 0 0 0 4px rgba(97, 207, 130, .08);
+}
+
+body.wall-page .dot.stale {
+  box-shadow: 0 0 0 4px rgba(240, 185, 78, .08);
+}
+
+body.wall-page .dot.offline {
+  box-shadow: 0 0 0 4px rgba(240, 108, 103, .08);
+}
+
+body.wall-page .pager i {
+  background: rgba(142, 177, 202, .28);
+}
+
+body.wall-page .pager i.active {
+  background: var(--blue);
+}
+
+body.wall-page .drawer-backdrop {
+  background: rgba(1, 7, 11, .72);
+  backdrop-filter: blur(3px);
+}
+
+body.wall-page .drawer {
+  width: min(420px, 94vw);
+  padding: 22px 24px;
+  background:
+    linear-gradient(165deg, rgba(18, 40, 55, .99), rgba(7, 20, 30, .995));
+  border-color: var(--line);
+  box-shadow: -24px 0 70px rgba(0, 0, 0, .55);
+}
+
+body.wall-page .drawer-head {
+  min-height: 44px;
+  margin-bottom: 18px;
+  padding-bottom: 13px;
+  border-bottom: 1px solid var(--line);
+}
+
+body.wall-page .drawer h2 {
+  font-size: 19px;
+  font-weight: 670;
+  letter-spacing: -.02em;
+}
+
+body.wall-page .drawer-section {
+  border-color: var(--line);
+}
+
+body.wall-page .drawer-section h3 {
+  color: var(--blue);
+  font-size: 10px;
+}
+
+body.wall-page .drawer-section-intro,
+body.wall-page .hint {
+  color: var(--muted);
+}
+
+body.wall-page .field > label {
+  color: #c2d0db;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+body.wall-page .field input[type="number"],
+body.wall-page .field select {
+  min-height: 41px;
+  background: rgba(5, 17, 26, .74);
+  border-color: var(--line);
+  border-radius: 7px;
+}
+
+body.wall-page .check {
+  min-height: 30px;
+  color: #bdcbd5;
+  font-size: 11px;
+}
+
+body.wall-page .selection-summary,
+body.wall-page .setup-link {
+  background: rgba(5, 17, 26, .48);
+  border-color: var(--line);
+  border-radius: 7px;
+}
+
+body.wall-page .setup-link:hover,
+body.wall-page .setup-link:focus-visible {
+  background: rgba(75, 157, 255, .08);
+  border-color: rgba(75, 157, 255, .55);
+}
+
+body.wall-page .action {
+  min-height: 42px;
+  background: rgba(23, 43, 57, .72);
+  border-color: var(--line);
+  border-radius: 7px;
+}
+
+body.wall-page .action.primary {
+  color: #f5faff;
+  background: #347dce;
+  border-color: #5ba7fa;
+}
+
+body.wall-page .diagnostics {
+  background: rgba(4, 15, 23, .96);
+  border-color: rgba(75, 157, 255, .45);
+  border-radius: 8px;
+}
+
+body.wall-page .schedule-screen .big-clock {
+  color: var(--text);
+  font-family: "Arial Narrow", "Roboto Condensed", var(--font);
+  font-weight: 680;
+}
+
+@media (max-width: 700px) {
+  body.wall-page .app {
+    padding: calc(10px + var(--protection-inset));
+    gap: 9px;
+  }
+
+  body.wall-page header {
+    min-height: 48px;
+    padding-bottom: 8px;
+  }
+
+  body.wall-page .mark {
+    width: 32px;
+    height: 32px;
+  }
+
+  body.wall-page h1 {
+    font-size: 18px;
+  }
+
+  body.wall-page .card {
+    padding: 11px;
+    border-radius: 8px;
+  }
+
+  body.wall-page .metric,
+  body.wall-page .context-item {
+    min-height: 43px;
+  }
+
+  body.wall-page footer {
+    font-size: 9px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.wall-page *,
+  body.wall-page *::before,
+  body.wall-page *::after {
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+@media (pointer: coarse) {
+  body.wall-page .check,
+  body.wall-page .icon-btn,
+  body.wall-page .action,
+  body.wall-page select,
+  body.wall-page input[type="number"] {
+    min-height: 44px;
+  }
+}

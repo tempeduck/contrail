@@ -92,6 +92,11 @@ const COUNTRIES = [
   ['PY', 'Paraguay'],
 ];
 
+const AIRCRAFT_CATEGORIES = [
+  ['commercial', 'Commercial'], ['ga', 'General aviation'], ['helicopter', 'Helicopter'],
+  ['military', 'Military'], ['government', 'Government'], ['police', 'Police'], ['unknown', 'Unknown'],
+];
+
 function envNum(name, fallback) {
   const v = parseFloat(process.env[name]);
   return Number.isFinite(v) ? v : fallback;
@@ -156,14 +161,62 @@ const SCHEMA = {
   },
 
   above_radius_nm: {
-    type: 'number', label: 'Above Me radius (nm)', group: 'Above Me',
-    help: 'Only aircraft within this many nautical miles count as overhead. 0 = no limit (just nearest N).',
+    type: 'number', label: 'Maximum distance (nm)', group: 'Shared aircraft defaults',
+    help: 'Shared receiver radius for Dashboard Above Me and the Flight Wall default display. Named Wall presets override it with their area.',
     default: envNum('ABOVE_RADIUS_NM', 25), min: 0, max: 300, step: 1, restart: false,
   },
+  aircraft_min_alt_ft: {
+    type: 'number', label: 'Minimum altitude (ft)', group: 'Shared aircraft defaults',
+    help: 'Shared minimum altitude for Dashboard Above Me and the Flight Wall default display.',
+    default: 0, min: 0, max: 100000, step: 500, restart: false,
+  },
+  aircraft_max_alt_ft: {
+    type: 'number', label: 'Maximum altitude (ft)', group: 'Shared aircraft defaults',
+    help: 'Shared maximum altitude. 0 means no limit.',
+    default: 0, min: 0, max: 100000, step: 500, restart: false,
+  },
+  aircraft_categories: {
+    type: 'multiselect', label: 'Aircraft categories', group: 'Shared aircraft defaults',
+    help: 'Categories shown by Dashboard Above Me and the Flight Wall default display.',
+    default: AIRCRAFT_CATEGORIES.map(x => x[0]).join(','), options: AIRCRAFT_CATEGORIES, restart: false,
+  },
+  aircraft_hide_ground: {
+    type: 'bool', label: 'Hide aircraft on the ground', group: 'Shared aircraft defaults',
+    help: 'Applies to Dashboard Above Me and the Flight Wall default display.',
+    default: true, restart: false,
+  },
+  aircraft_require_route: {
+    type: 'bool', label: 'Require a resolved route', group: 'Shared aircraft defaults',
+    help: 'Hide aircraft without both an origin and destination in shared default views.',
+    default: false, restart: false,
+  },
   above_count: {
-    type: 'number', label: 'Above Me count', group: 'Above Me',
+    type: 'number', label: 'Above Me count', group: 'Dashboard',
     help: 'How many aircraft the Above Me panel lists.',
     default: envInt('ABOVE_COUNT', 6), min: 1, max: 20, step: 1, restart: false,
+  },
+  wall_count: {
+    type: 'number', label: 'Cards per page', group: 'Flight Wall',
+    help: 'Default Flight Wall layout when no named preset or URL override is selected.',
+    default: 3, min: 1, max: 5, step: 1, restart: false,
+  },
+  wall_rotate_seconds: {
+    type: 'enum', label: 'Page rotation', group: 'Flight Wall',
+    help: 'Default interval between Wall pages.', default: '10',
+    options: [['0', 'Do not rotate'], ['5', '5 seconds'], ['10', '10 seconds'], ['15', '15 seconds']], restart: false,
+  },
+  wall_units: {
+    type: 'enum', label: 'Units', group: 'Flight Wall',
+    help: 'Default units for the Flight Wall.', default: 'us',
+    options: [['us', 'US (ft, kt, nm)'], ['metric', 'Metric (m, km/h, km)']], restart: false,
+  },
+  wall_show_photo: {
+    type: 'bool', label: 'Show aircraft photos', group: 'Flight Wall',
+    help: 'Use aircraft photos when available in the default Wall display.', default: false, restart: false,
+  },
+  wall_show_clock: {
+    type: 'bool', label: 'Show empty-state clock', group: 'Flight Wall',
+    help: 'Show the large clock when no flights match.', default: true, restart: false,
   },
   route_max_detour_km: {
     type: 'number', label: 'Route detour max (km)', group: 'Route matching',
@@ -262,95 +315,95 @@ const SCHEMA = {
   },
   // Home Assistant (REST API)
   notify_ha_enabled: {
-    type: 'bool', label: 'Enable Home Assistant', group: 'Notifications',
+    type: 'bool', label: 'Enable Home Assistant', group: 'Home Assistant',
     help: 'Update a sensor entity in Home Assistant via its REST API.',
     default: false, restart: false,
     showIf: { notify_enabled: [true] },
   },
   notify_ha_url: {
-    type: 'string', label: 'Home Assistant URL', group: 'Notifications',
+    type: 'string', label: 'Home Assistant URL', group: 'Home Assistant',
     help: 'The base URL of your Home Assistant instance (e.g. http://192.168.1.100:8123 or https://your-ha.example.com).',
     default: '', restart: false,
     showIf: { notify_enabled: [true], notify_ha_enabled: [true] },
   },
   notify_ha_token: {
-    type: 'secret', label: 'Home Assistant Long-Lived Access Token', group: 'Notifications',
+    type: 'secret', label: 'Home Assistant Long-Lived Access Token', group: 'Home Assistant',
     help: 'The Long-Lived Access Token generated in your Home Assistant user profile.',
     restart: false,
     showIf: { notify_enabled: [true], notify_ha_enabled: [true] },
   },
   notify_ha_entity_id: {
-    type: 'string', label: 'Home Assistant Entity ID', group: 'Notifications',
+    type: 'string', label: 'Home Assistant Entity ID', group: 'Home Assistant',
     help: 'The sensor entity ID to update.',
     default: 'sensor.radar_interesting_aircraft', restart: false,
     showIf: { notify_enabled: [true], notify_ha_enabled: [true] },
   },
   // Discord
   notify_discord_enabled: {
-    type: 'bool', label: 'Enable Discord', group: 'Notifications',
+    type: 'bool', label: 'Enable Discord', group: 'Discord',
     help: 'Send notifications to a Discord channel via Webhook.',
     default: false, restart: false,
     showIf: { notify_enabled: [true] },
   },
   notify_discord_webhook: {
-    type: 'secret', label: 'Discord Webhook URL', group: 'Notifications',
+    type: 'secret', label: 'Discord Webhook URL', group: 'Discord',
     help: 'Paste your Discord channel webhook URL.',
     restart: false,
     showIf: { notify_enabled: [true], notify_discord_enabled: [true] },
   },
   // Telegram
   notify_telegram_enabled: {
-    type: 'bool', label: 'Enable Telegram', group: 'Notifications',
+    type: 'bool', label: 'Enable Telegram', group: 'Telegram',
     help: 'Send notifications to a Telegram chat/channel.',
     default: false, restart: false,
     showIf: { notify_enabled: [true] },
   },
   notify_telegram_bot_token: {
-    type: 'secret', label: 'Telegram Bot Token', group: 'Notifications',
+    type: 'secret', label: 'Telegram Bot Token', group: 'Telegram',
     help: 'The API token for your Telegram bot.',
     restart: false,
     showIf: { notify_enabled: [true], notify_telegram_enabled: [true] },
   },
   notify_telegram_chat_id: {
-    type: 'string', label: 'Telegram Chat ID', group: 'Notifications',
+    type: 'string', label: 'Telegram Chat ID', group: 'Telegram',
     help: 'The chat ID or channel username (e.g. @mychannel or -10012345678) where the bot should send messages.',
     default: '', restart: false,
     showIf: { notify_enabled: [true], notify_telegram_enabled: [true] },
   },
   // ntfy.sh
   notify_ntfy_enabled: {
-    type: 'bool', label: 'Enable ntfy', group: 'Notifications',
+    type: 'bool', label: 'Enable ntfy', group: 'ntfy',
     help: 'Send push notifications via ntfy.',
     default: false, restart: false,
     showIf: { notify_enabled: [true] },
   },
   notify_ntfy_url: {
-    type: 'string', label: 'ntfy Server URL', group: 'Notifications',
+    type: 'string', label: 'ntfy Server URL', group: 'ntfy',
     help: 'The ntfy server instance. Default is the public service.',
     default: 'https://ntfy.sh', restart: false,
     showIf: { notify_enabled: [true], notify_ntfy_enabled: [true] },
   },
   notify_ntfy_topic: {
-    type: 'string', label: 'ntfy Topic', group: 'Notifications',
+    type: 'string', label: 'ntfy Topic', group: 'ntfy',
     help: 'The topic name to publish to (e.g., my_planes_alert).',
     default: '', restart: false,
     showIf: { notify_enabled: [true], notify_ntfy_enabled: [true] },
   },
   // Pushover
   notify_pushover_enabled: {
-    type: 'bool', label: 'Enable Pushover', group: 'Notifications',
+    type: 'bool', label: 'Enable Pushover', group: 'Pushover',
     help: 'Send push notifications via Pushover.',
     default: false, restart: false,
     showIf: { notify_enabled: [true] },
   },
   notify_pushover_user: {
-    type: 'secret', label: 'Pushover User Key', group: 'Notifications',
+    type: 'secret', label: 'Pushover User Key', group: 'Pushover',
     help: 'Your Pushover User Key.',
     restart: false,
     showIf: { notify_enabled: [true], notify_pushover_enabled: [true] },
   },
   notify_pushover_token: {
-    type: 'secret', label: 'Pushover API Token', group: 'Notifications',
+    type: 'secret', label: 'Pushover API Token', group: 'Pushover',
     help: 'Your Pushover Application API Token.',
     restart: false,
     showIf: { notify_enabled: [true], notify_pushover_enabled: [true] },

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
-<title>radar-dash · Admin Dashboard</title>
+<title>Contrail · Settings</title>
 <style>
   :root {
     --bg:#0d1117; --panel:#111a26; --border:#1e3a5f; --text:#e6edf3; --muted:#8b949e;
@@ -13,19 +13,26 @@
   * { box-sizing:border-box; }
   body { margin:0; background:var(--bg); color:var(--text);
     font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:14px; }
-  .wrap { max-width:900px; margin:0 auto; padding:calc(24px + env(safe-area-inset-top, 0px)) 16px calc(80px + env(safe-area-inset-bottom, 0px)); }
+  .wrap { max-width:1200px; margin:0 auto; padding:calc(24px + env(safe-area-inset-top, 0px)) 16px calc(80px + env(safe-area-inset-bottom, 0px)); }
   h1 { font-size:20px; margin:0 0 4px; }
   .sub { color:var(--muted); font-size:12px; margin-bottom:20px; }
   .sub a { color:var(--blue-lt); text-decoration:none; }
   
   /* Tabs */
-  .admin-tabs { display:flex; gap:8px; border-bottom:1px solid var(--border); margin-bottom:20px; padding-bottom:8px; }
+  .admin-tabs { display:flex; gap:8px; border-bottom:1px solid var(--border); margin-bottom:20px; padding-bottom:8px; overflow-x:auto; }
   .tab-btn { background:transparent; color:var(--muted); border:none; border-radius:4px; padding:8px 16px; font-weight:600; cursor:pointer; font:inherit; }
   .tab-btn:hover { color:var(--text); }
   .tab-btn.active { background:var(--border); color:var(--text); }
   
   .tab-content { display:none; }
   .tab-content.active { display:block; }
+  .section-intro { color:var(--muted); font-size:12px; line-height:1.5; margin:-4px 0 16px; }
+  #wall-editor-frame { width:100%; min-height:820px; border:0; border-radius:10px; background:var(--panel); }
+  @media (max-width:640px) {
+    .admin-tabs { margin-left:-16px; margin-right:-16px; padding:0 16px 8px; }
+    .tab-btn { padding:8px 11px; white-space:nowrap; }
+    #wall-editor-frame { height:1100px; }
+  }
 
   /* Forms & settings groups */
   .group { background:var(--panel); border:1px solid var(--border); border-radius:10px;
@@ -97,26 +104,51 @@
   .diag-ok { background:rgba(63,185,80,.15); color:var(--green); border:1px solid var(--green); }
   .diag-bad { background:rgba(248,81,73,.15); color:var(--red); border:1px solid var(--red); }
   .diag-row { color:var(--muted); font-size:12px; margin-top:8px; line-height:1.6; }
+  .notify-test-row { display:grid; grid-template-columns:minmax(180px,1fr) auto; gap:12px; align-items:center; padding-top:12px; margin-top:14px; border-top:1px solid var(--border); }
+  .notify-test-state { color:var(--muted); font-size:12px; }
+  .notify-test-state.ok { color:var(--green); }
+  .notify-test-state.err { color:var(--red); }
+  @media (max-width:560px) { .notify-test-row { grid-template-columns:1fr auto; }.notify-test-state { grid-column:1 / -1; grid-row:2; } }
 </style>
+<link rel="stylesheet" href="/v1-shared.css">
+<link rel="stylesheet" href="/v1-admin.css">
 </head>
-<body>
+<body class="v1-page settings-page">
 <div class="wrap">
-  <h1>Admin Dashboard</h1>
+  <h1>Contrail Settings</h1>
   <div class="sub">
-    radar-dash management · <a href="/">← back to dashboard</a> · 
+    radar-dash management · <a href="/">← back to dashboard</a> ·
     <a href="https://github.com/tempeduck/contrail" target="_blank" style="font-weight:600">GitHub ↗</a> · 
     <a href="https://github.com/tempeduck/contrail/issues" target="_blank" style="font-weight:600">Support &amp; Issues ↗</a>
   </div>
   
   <div class="admin-tabs">
-    <button type="button" class="tab-btn active" id="btn-tab-settings" onclick="switchAdminTab('settings')">Settings</button>
+    <button type="button" class="tab-btn active" id="btn-tab-dashboard" onclick="switchAdminTab('dashboard')">Dashboard</button>
+    <button type="button" class="tab-btn" id="btn-tab-flight-wall" onclick="switchAdminTab('flight-wall')">Flight Wall</button>
+    <button type="button" class="tab-btn" id="btn-tab-areas" onclick="switchAdminTab('areas')">Areas &amp; Presets</button>
+    <button type="button" class="tab-btn" id="btn-tab-notifications" onclick="switchAdminTab('notifications')">Notifications</button>
     <button type="button" class="tab-btn" id="btn-tab-watchlist" onclick="switchAdminTab('watchlist')">Watchlist Manager</button>
     <button type="button" class="tab-btn" id="btn-tab-feeders" onclick="switchAdminTab('feeders')">Custom Feeders</button>
+    <button type="button" class="tab-btn" id="btn-tab-system" onclick="switchAdminTab('system')">System</button>
   </div>
 
-  <!-- Settings Tab -->
-  <div id="tab-settings" class="tab-content active">
-    <form id="form"><div id="groups">Loading settings…</div></form>
+  <div id="tab-dashboard" class="tab-content active">
+    <p class="section-intro">Shared aircraft defaults apply to Dashboard Above Me and the Flight Wall when no named preset is selected.</p>
+    <div class="settings-groups" data-section="dashboard">Loading settings…</div>
+  </div>
+  <div id="tab-flight-wall" class="tab-content">
+    <p class="section-intro">Default layout for the Flight Wall. Named presets override these values for dedicated displays.</p>
+    <div class="settings-groups" data-section="flight-wall"></div>
+  </div>
+  <div id="tab-areas" class="tab-content">
+    <p class="section-intro">Manage reusable tracking areas and named Wall presets.</p>
+    <iframe id="wall-editor-frame" title="Flight Wall area and preset editor"></iframe>
+  </div>
+  <div id="tab-notifications" class="tab-content">
+    <div class="settings-groups" data-section="notifications"></div>
+  </div>
+  <div id="tab-system" class="tab-content">
+    <div class="settings-groups" data-section="system"></div>
     <div id="diag"></div>
   </div>
 
@@ -149,6 +181,7 @@
 
   <!-- Feeders Tab -->
   <div id="tab-feeders" class="tab-content">
+    <div class="settings-groups" data-section="feeders"></div>
     <div class="search-row" style="justify-content:flex-end">
       <button type="button" onclick="openFeederModal()">+ Add Feeder</button>
     </div>
@@ -274,7 +307,7 @@
         </div>
         <div class="field">
           <label>Local Detail URL</label>
-          <input type="text" id="f-detail-url" placeholder="http://192.168.1.150:8754">
+          <input type="text" id="f-detail-url" placeholder="https://feeder.example.net/status">
         </div>
         <div class="field" style="display:flex;align-items:center;gap:8px;margin-top:8px;">
           <input type="checkbox" id="f-mlat" style="width:auto !important;margin:0;">
@@ -294,18 +327,27 @@
 </div>
 
 <script>
+const $ = id => document.getElementById(id);
 const token = new URLSearchParams(location.search).get('token') || '';
 const authq = token ? ('?token=' + encodeURIComponent(token)) : '';
-const $ = id => document.getElementById(id);
-let schema = {}, values = {}, dirty = false;
-let currentAdminTab = 'settings';
+$('wall-editor-frame').src = '/admin/wall/editor' + (token ? `?token=${encodeURIComponent(token)}&embedded=1` : '?embedded=1');
+function sizeWallEditor() {
+  const frame = $('wall-editor-frame');
+  try { frame.style.height = Math.max(820, frame.contentDocument.documentElement.scrollHeight + 8) + 'px'; } catch {}
+}
+$('wall-editor-frame').addEventListener('load', () => {
+  sizeWallEditor();
+  try { new ResizeObserver(sizeWallEditor).observe($('wall-editor-frame').contentDocument.body); } catch {}
+});
+let schema = {}, values = {}, notificationProviders = {}, dirty = false;
+let currentAdminTab = 'dashboard';
 
 function setStatus(msg, cls) {
   const el = $('status');
   el.className = 'status toast' + (cls ? ' ' + cls : '');
   el.textContent = msg;
 }
-function markDirty() { dirty = true; $('save').disabled = false; }
+function markDirty() { dirty = true; $('save').disabled = false; renderNotificationTests(); }
 
 function switchAdminTab(tab) {
   currentAdminTab = tab;
@@ -317,7 +359,8 @@ function switchAdminTab(tab) {
   });
   
   const bar = document.querySelector('.bar');
-  if (bar) bar.style.display = tab === 'settings' ? 'flex' : 'none';
+  if (bar) bar.style.display = ['dashboard','flight-wall','notifications','feeders','system'].includes(tab) ? 'flex' : 'none';
+  if (location.hash !== '#' + tab) history.replaceState(null, '', location.pathname + location.search + '#' + tab);
   
   if (tab === 'watchlist') {
     loadWatchlist();
@@ -335,11 +378,20 @@ function render() {
     if (!byGroup[g]) { byGroup[g] = []; order.push(g); }
     byGroup[g].push([key, def]);
   }
-  $('groups').innerHTML = order.map(g => `
-    <div class="group">
-      <h2>${g}</h2>
-      ${byGroup[g].map(([key, def]) => fieldHtml(key, def)).join('')}
-    </div>`).join('');
+  const sectionForGroup = group => {
+    if (group === 'Shared aircraft defaults' || group === 'Dashboard') return 'dashboard';
+    if (group === 'Flight Wall') return 'flight-wall';
+    if (['Notifications','Home Assistant','Discord','Telegram','ntfy','Pushover'].includes(group)) return 'notifications';
+    if (group === 'Feeder detection') return 'feeders';
+    return 'system';
+  };
+  document.querySelectorAll('.settings-groups').forEach(el => { el.innerHTML = ''; });
+  for (const g of order) {
+    const target = document.querySelector(`.settings-groups[data-section="${sectionForGroup(g)}"]`);
+    if (!target) continue;
+    target.insertAdjacentHTML('beforeend', `<div class="group" data-settings-group="${g}"><h2>${g}</h2>${byGroup[g].map(([key, def]) => fieldHtml(key, def)).join('')}</div>`);
+  }
+  renderNotificationTests();
 
   for (const key of Object.keys(schema)) {
     if (schema[key].type === 'multiselect') {
@@ -376,6 +428,33 @@ function render() {
     if (slider) slider.addEventListener('input', () => { main.value = slider.value; main.dispatchEvent(new Event('input')); });
   }
   applyVisibility();
+}
+
+function renderNotificationTests() {
+  const target = document.querySelector('.settings-groups[data-section="notifications"]');
+  if (!target) return;
+  target.querySelectorAll('.notify-test-row').forEach(el => el.remove());
+  for (const [key, provider] of Object.entries(notificationProviders)) {
+    const ready = provider.enabled && provider.configured && !dirty;
+    const state = dirty ? 'Save changes before testing.' : !provider.enabled ? 'Enable this provider first.' : !provider.configured ? 'Complete and save the required settings.' : 'Ready to send a test.';
+    const card = target.querySelector(`[data-settings-group="${provider.label}"]`);
+    if (card) card.insertAdjacentHTML('beforeend', `<div class="notify-test-row"><span class="notify-test-state" id="notify-test-state-${key}">${state}</span><button type="button" class="secondary" data-test-provider="${key}" ${ready?'':'disabled'}>Send test</button></div>`);
+  }
+  target.querySelectorAll('[data-test-provider]').forEach(button => button.addEventListener('click', () => testNotificationProvider(button.dataset.testProvider)));
+}
+
+async function testNotificationProvider(provider) {
+  const button = document.querySelector(`[data-test-provider="${provider}"]`);
+  const state = $(`notify-test-state-${provider}`);
+  button.disabled = true; state.className = 'notify-test-state'; state.textContent = 'Sending test…';
+  try {
+    const r = await fetch(`/admin/notifications/test/${encodeURIComponent(provider)}${authq}`, { method:'POST', headers:{ 'x-admin-token':token } });
+    const d = await r.json();
+    if (!r.ok || !d.success) throw new Error(d.error || 'Test failed.');
+    state.className = 'notify-test-state ok'; state.textContent = d.message;
+  } catch (e) {
+    state.className = 'notify-test-state err'; state.textContent = e.message;
+  } finally { button.disabled = dirty || !notificationProviders[provider]?.enabled || !notificationProviders[provider]?.configured; }
 }
 
 function applyVisibility() {
@@ -416,7 +495,7 @@ function fieldHtml(key, def) {
   let control;
   if (def.type === 'number') {
     const slider = (def.min != null && def.max != null)
-      ? `<input type="range" id="rng-${key}" min="${def.min}" max="${def.max}" step="${def.step||1}" value="${v}">` : '';
+      ? `<input type="range" id="rng-${key}" aria-label="${def.label} slider" min="${def.min}" max="${def.max}" step="${def.step||1}" value="${v}">` : '';
     control = `<div class="row">
       <input type="number" id="in-${key}" value="${v}"
         ${def.min!=null?`min="${def.min}"`:''} ${def.max!=null?`max="${def.max}"`:''} step="${def.step||1}">
@@ -741,7 +820,7 @@ async function load() {
     const r = await fetch('/admin/settings/data' + authq, { headers: { 'x-admin-token': token } });
     if (!r.ok) { setStatus('Unauthorized — append ?token=YOUR_TOKEN to the URL.', 'err'); return; }
     const d = await r.json();
-    schema = d.schema; values = d.values;
+    schema = d.schema; values = d.values; notificationProviders = d.notificationProviders || {};
     render(); renderDiag(d.diag); dirty = false; $('save').disabled = true; setStatus('');
     $('app-version').textContent = d.version ? ('radar-dash v' + d.version) : '';
   } catch (e) { setStatus('Load failed: ' + e.message, 'err'); }
@@ -764,6 +843,8 @@ $('save').addEventListener('click', async () => {
 });
 $('reset').addEventListener('click', load);
 
+const requestedSection = location.hash.slice(1);
+if (['dashboard','flight-wall','areas','notifications','watchlist','feeders','system'].includes(requestedSection)) switchAdminTab(requestedSection);
 load();
 </script>
 </body>

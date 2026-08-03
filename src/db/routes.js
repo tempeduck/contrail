@@ -1,8 +1,9 @@
 const Database = require('better-sqlite3');
 const path = require('path');
 const fs = require('fs');
+const { normalizeRouteSource } = require('../lib/route-confidence');
 
-const DB_PATH = path.join(__dirname, '../../data/routes.db');
+const DB_PATH = process.env.ROUTES_DB_PATH || path.join(__dirname, '../../data/routes.db');
 fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
 
 const db = new Database(DB_PATH);
@@ -23,6 +24,9 @@ db.exec(`
 const cacheCols = db.prepare('PRAGMA table_info(adsbdb_cache)').all().map(c => c.name);
 for (const col of ['origin_name', 'destination_name', 'origin_country', 'destination_country']) {
   if (!cacheCols.includes(col)) db.exec(`ALTER TABLE adsbdb_cache ADD COLUMN ${col} TEXT`);
+}
+if (!cacheCols.includes('route_source')) {
+  db.exec('ALTER TABLE adsbdb_cache ADD COLUMN route_source TEXT');
 }
 for (const col of ['route_km', 'origin_lat', 'origin_lon', 'dest_lat', 'dest_lon']) {
   if (!cacheCols.includes(col)) db.exec(`ALTER TABLE adsbdb_cache ADD COLUMN ${col} REAL`);
@@ -53,17 +57,18 @@ function getCachedRoute(callsign) {
 
 function upsertCachedRoute({ callsign, origin, destination, airline_name, aircraft_type,
                             origin_name, destination_name, origin_country, destination_country,
-                            route_km, origin_lat, origin_lon, dest_lat, dest_lon }) {
+                            route_km, origin_lat, origin_lon, dest_lat, dest_lon, source }) {
   db.prepare(`
     INSERT OR REPLACE INTO adsbdb_cache
       (callsign, origin, destination, airline_name, aircraft_type,
        origin_name, destination_name, origin_country, destination_country,
-       route_km, origin_lat, origin_lon, dest_lat, dest_lon, fetched_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       route_km, origin_lat, origin_lon, dest_lat, dest_lon, route_source, fetched_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(callsign.toUpperCase(), origin || null, destination || null, airline_name || null, aircraft_type || null,
          origin_name || null, destination_name || null, origin_country || null, destination_country || null,
          route_km != null ? route_km : null,
-         origin_lat ?? null, origin_lon ?? null, dest_lat ?? null, dest_lon ?? null, Date.now());
+         origin_lat ?? null, origin_lon ?? null, dest_lat ?? null, dest_lon ?? null,
+         origin && destination ? normalizeRouteSource(source) : null, Date.now());
 }
 
 // ── OpenSky historical flight cache ──────────────────────────────

@@ -1,6 +1,8 @@
 const fetch = require('node-fetch');
 const { getCachedRoute, upsertCachedRoute, getCachedOpenSky, upsertOpenSkyCache } = require('../db/routes');
 const { getSetting } = require('../db/settings');
+const { openSkyRequest } = require('./opensky-client');
+const { RoutesetCircuitBreaker, classifyRoutesetPayload } = require('./routeset-resilience');
 
 // ── N-number ↔ ICAO24 hex conversion ─────────────────────────────
 // FAA encoding: US block 0xA00001..0xAFFFFF
@@ -115,17 +117,10 @@ async function openSkyFlight(rawHex, achievedAtMs, { backHours = 4, fwdHours = 4
   const end   = Math.floor(achievedAtMs / 1000) + fwdHours * 3600;
   const url   = `https://opensky-network.org/api/flights/aircraft?icao24=${hex}&begin=${begin}&end=${end}`;
 
-  // Optional: add basic auth if OPENSKY_USER / OPENSKY_PASS are set
-  const headers = {};
-  if (process.env.OPENSKY_USER && process.env.OPENSKY_PASS) {
-    const creds = Buffer.from(`${process.env.OPENSKY_USER}:${process.env.OPENSKY_PASS}`).toString('base64');
-    headers['Authorization'] = `Basic ${creds}`;
-  }
-
   const ctrl  = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 10_000);
   try {
-    const res = await fetch(url, { headers, signal: ctrl.signal });
+    const res = await openSkyRequest(url, { signal: ctrl.signal });
     clearTimeout(timer);
 
     if (!res.ok) {
@@ -181,6 +176,7 @@ async function resolveHistoricalRoute(icao24, achievedAtMs) {
 // resolves up to ~100 aircraft, so the snapshot cron enriches every aircraft
 // instead of the previous 8-per-cycle adsbdb cap.
 const ROUTESET_URL = process.env.ROUTESET_URL || 'https://adsb.im/api/0/routeset';
+const routesetCircuit = new RoutesetCircuitBreaker();
 
 const { haversineKm } = require('./geo');
 function kmBetween(lat1, lon1, lat2, lon2) {
@@ -218,9 +214,22 @@ function parseRoutesetEntry(entry, { requirePlausible = true } = {}) {
 // design on 2026-06-26 when Cirium was retired, allowing enrichment of all aircraft per snapshot.
 // The batch timeout is reduced to 3500ms (3.5s) to fail fast and prevent blocking the 60s snapshot cron.
 async function resolveRoutesBatch(planes, { requirePlausible = true } = {}) {
-  const out = new Map();
   const valid = planes.filter(p => (p.callsign || '').trim()).slice(0, 100);
-  if (!valid.length) return out;
+  const empty = {
+    routes: new Map(),
+    confirmedUnknown: new Set(),
+    authoritative: true,
+    failureKind: null,
+  };
+  if (!valid.length) return empty;
+  if (!routesetCircuit.canAttempt()) {
+    return {
+      routes: new Map(),
+      confirmedUnknown: new Set(),
+      authoritative: false,
+      failureKind: 'circuit_open',
+    };
+  }
 
   const body = {
     planes: valid.map(p => ({
@@ -247,22 +256,53 @@ async function resolveRoutesBatch(planes, { requirePlausible = true } = {}) {
     // `journalctl -u radar-dash -n 30` is meant to show. A slow batch nearing
     // the 3.5s abort is the only case worth a line (degraded-but-recovered → warn).
     if (duration > 2500) console.warn(`[routeset] resolveRoutesBatch slow: ${duration}ms for ${valid.length} planes`);
-    if (!res.ok) return out;
-    const arr = await res.json();
-    if (!Array.isArray(arr)) return out;
-    for (const entry of arr) {
-      if (!entry) continue; // routeset returns null elements for unknown callsigns
-      const cs = (entry.callsign || '').trim().toUpperCase();
-      if (!cs) continue;
-      const rec = parseRoutesetEntry(entry, { requirePlausible });
-      if (rec) out.set(cs, rec);
+    if (!res.ok) {
+      noteRoutesetFailure(`HTTP ${res.status}`);
+      return {
+        routes: new Map(),
+        confirmedUnknown: new Set(),
+        authoritative: false,
+        failureKind: 'http_error',
+      };
     }
+    const arr = await res.json();
+    const result = classifyRoutesetPayload(
+      valid,
+      arr,
+      entry => parseRoutesetEntry(entry, { requirePlausible }),
+    );
+    if (!result.authoritative) {
+      noteRoutesetFailure('malformed payload');
+      return result;
+    }
+    const { recovered } = routesetCircuit.recordSuccess();
+    if (recovered) console.warn('[routeset] provider recovered; batch enrichment resumed');
+    return result;
   } catch (e) {
     clearTimeout(timer);
     const duration = Date.now() - start;
-    console.warn(`[routeset] resolveRoutesBatch failed/aborted after ${duration}ms:`, e.message);
+    const failureKind = e.name === 'AbortError'
+      ? 'timeout'
+      : e instanceof SyntaxError
+        ? 'parse_error'
+        : 'network_error';
+    noteRoutesetFailure(`${failureKind.replace('_', ' ')} after ${duration}ms`);
+    return {
+      routes: new Map(),
+      confirmedUnknown: new Set(),
+      authoritative: false,
+      failureKind,
+    };
   }
-  return out;
+}
+
+function noteRoutesetFailure(reason) {
+  const state = routesetCircuit.recordFailure();
+  if (state.wasHealthy) {
+    console.warn(`[routeset] provider unavailable (${reason}); retrying with backoff`);
+  } else if (state.extended) {
+    console.warn('[routeset] provider outage continues; retry interval capped at 30 minutes');
+  }
 }
 
 async function resolveRoute(rawCallsign) {
@@ -272,7 +312,12 @@ async function resolveRoute(rawCallsign) {
   const cached = getCachedRoute(callsign);
   if (cached !== null) {
     if (!cached.origin) return null;
-    return { origin: cached.origin, destination: cached.destination, airline_name: cached.airline_name, source: 'cache' };
+    return {
+      origin: cached.origin,
+      destination: cached.destination,
+      airline_name: cached.airline_name,
+      source: cached.route_source || 'cache',
+    };
   }
 
   let contacted = false;
@@ -296,7 +341,7 @@ async function resolveRoute(rawCallsign) {
         const entry = arr[0];
         const rec = parseRoutesetEntry(entry, { requirePlausible: false });
         if (rec) {
-          upsertCachedRoute({ callsign, aircraft_type: null, ...rec });
+          upsertCachedRoute({ callsign, aircraft_type: null, ...rec, source: 'routeset' });
           return { ...rec, source: 'routeset' };
         }
       }
@@ -321,7 +366,7 @@ async function resolveRoute(rawCallsign) {
         const destination  = fr.destination?.iata_code || null;
         const airline_name = fr.airline?.name           || null;
 
-        upsertCachedRoute({ callsign, origin, destination, airline_name, aircraft_type: null });
+        upsertCachedRoute({ callsign, origin, destination, airline_name, aircraft_type: null, source: 'adsbdb' });
         return { origin, destination, airline_name, source: 'adsbdb' };
       }
     } else if (res.status === 404) {
@@ -338,7 +383,7 @@ async function resolveRoute(rawCallsign) {
       const { getAeroApiRoute } = require('./aeroapi');
       const aeroRoute = await getAeroApiRoute(callsign);
       if (aeroRoute) {
-        upsertCachedRoute({ callsign, aircraft_type: null, ...aeroRoute });
+        upsertCachedRoute({ callsign, aircraft_type: null, ...aeroRoute, source: 'aeroapi' });
         return { ...aeroRoute, source: 'aeroapi' };
       }
       contacted = true;

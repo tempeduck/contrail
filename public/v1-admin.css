@@ -1,0 +1,203 @@
+/* V1 admin workspace: presentation only; authentication and save semantics
+   remain in the existing Settings and Wall editor implementations. */
+
+body.v1-page.settings-page,
+body.v1-page.wall-admin-page {
+  background:
+    radial-gradient(circle at 48% -15%, rgba(35,102,148,.2), transparent 48rem),
+    #07131d;
+}
+
+body.settings-page .shell,
+body.settings-page main,
+body.wall-admin-page .wrap {
+  width: min(100%, 1380px);
+  max-width: 1380px;
+}
+
+body.settings-page .sidebar,
+body.settings-page .settings-nav {
+  background: rgba(9,24,35,.9);
+  border-color: var(--v1-line);
+}
+
+body.settings-page .settings-nav a {
+  min-height: 42px;
+  color: var(--v1-dim);
+  border-radius: 7px;
+}
+
+body.settings-page .settings-nav a:hover,
+body.settings-page .settings-nav a.active,
+body.settings-page .settings-nav a[aria-current="page"] {
+  color: var(--v1-text);
+  background: rgba(75,156,255,.1);
+}
+
+body.settings-page section,
+body.settings-page .group,
+body.settings-page .settings-group,
+body.settings-page .provider-card,
+body.wall-admin-page .panel {
+  background: linear-gradient(145deg, rgba(19,41,57,.96), rgba(10,27,40,.98));
+  border-color: var(--v1-line);
+  border-radius: 11px;
+  box-shadow: 0 14px 34px rgba(0,0,0,.12);
+}
+
+body.settings-page h1,
+body.settings-page h2,
+body.wall-admin-page h1,
+body.wall-admin-page h2 {
+  color: var(--v1-text);
+  letter-spacing: -.025em;
+}
+
+body.settings-page .section-intro,
+body.wall-admin-page small,
+body.wall-admin-page .map-help {
+  color: var(--v1-muted);
+}
+
+body.settings-page input,
+body.settings-page select,
+body.settings-page textarea,
+body.wall-admin-page input,
+body.wall-admin-page select,
+body.wall-admin-page textarea {
+  min-height: 41px;
+  color: var(--v1-text);
+  background: rgba(5,17,26,.72);
+  border-color: var(--v1-line);
+  border-radius: 7px;
+}
+
+body.settings-page button,
+body.wall-admin-page button {
+  min-height: 40px;
+  border-radius: 7px;
+}
+
+body.settings-page .bar {
+  background: rgba(8,18,27,.96);
+  border-color: var(--v1-line);
+  backdrop-filter: blur(14px);
+}
+
+body.settings-page #save,
+body.wall-admin-page #save {
+  color: #f5faff;
+  background: #347dce;
+  border-color: #5ba7fa;
+}
+
+body.settings-page #wall-editor-frame {
+  width: 100%;
+  border: 1px solid var(--v1-line);
+  border-radius: 9px;
+  background: #091823;
+}
+
+body.settings-page .notify-test-row {
+  padding-top: 12px;
+  border-top: 1px solid var(--v1-line);
+}
+
+body.wall-admin-page .top {
+  min-height: 72px;
+  padding-bottom: 15px;
+  border-bottom: 1px solid var(--v1-line);
+}
+
+body.wall-admin-page .layout {
+  gap: 14px;
+}
+
+body.wall-admin-page .panel {
+  padding: 17px;
+}
+
+body.wall-admin-page .list {
+  gap: 6px;
+}
+
+body.wall-admin-page .item {
+  min-height: 39px;
+  background: rgba(5,17,26,.4);
+  border-color: var(--v1-line);
+  border-radius: 6px;
+}
+
+body.wall-admin-page .item.active {
+  background: rgba(75,156,255,.1);
+  border-color: rgba(75,156,255,.55);
+}
+
+body.wall-admin-page #map {
+  overflow: hidden;
+  border: 1px solid var(--v1-line);
+  border-radius: 9px;
+}
+
+body.wall-admin-page .preview {
+  background: rgba(5,17,26,.45);
+  border-color: var(--v1-line);
+  border-radius: 7px;
+}
+
+body.wall-admin-page button.danger {
+  color: #ffd6d3;
+  background: rgba(240,108,103,.1);
+  border-color: rgba(240,108,103,.45);
+}
+
+body.settings-page :focus-visible,
+body.wall-admin-page :focus-visible {
+  outline: 2px solid #84bdff;
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  body.settings-page button,
+  body.settings-page a,
+  body.wall-admin-page button,
+  body.wall-admin-page a {
+    min-height: 44px;
+  }
+
+  body.settings-page a,
+  body.wall-admin-page a {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  body.settings-page label,
+  body.wall-admin-page label {
+    min-height: 44px;
+  }
+
+  body.wall-admin-page .leaflet-control-zoom a {
+    width: 44px;
+    height: 44px;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 760px) {
+  body.settings-page .shell,
+  body.wall-admin-page .wrap {
+    padding-inline: 12px;
+  }
+
+  body.settings-page .settings-nav {
+    overflow-x: auto;
+  }
+
+  body.wall-admin-page .layout {
+    grid-template-columns: 1fr;
+  }
+
+  body.wall-admin-page #map {
+    height: 430px;
+  }
+}

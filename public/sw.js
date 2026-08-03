@@ -1,11 +1,16 @@
 /* radar-dash service worker — app-shell offline + smart runtime caching.
    Bump CACHE on every shell change so old caches are purged on activate. */
-const CACHE = 'radar-dash-v3';
+const CACHE = 'radar-dash-v23';
 
 // Minimal shell precached on install. The dashboard HTML is fetched fresh
 // (network-first) so brand tokens / new builds always win when online.
 const SHELL = [
   '/',
+  '/v1-dashboard.css',
+  '/v1-shared.css',
+  '/v1-wall.css',
+  '/v1-services.css',
+  '/v1-admin.css',
   '/manifest.webmanifest',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
@@ -79,7 +84,9 @@ self.addEventListener('fetch', (e) => {
   // would otherwise fall into the network-first bucket and show stale flight
   // data in the embedded map when offline.
   if (url.origin === self.location.origin &&
-      (url.pathname.startsWith('/api/') || url.pathname.startsWith('/tar1090/data/'))) {
+      (url.pathname.startsWith('/api/') ||
+       url.pathname.startsWith('/tar1090/data/') ||
+       url.pathname.startsWith('/uat978/data/'))) {
     return; // default browser fetch
   }
 

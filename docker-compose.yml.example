@@ -1,6 +1,6 @@
 services:
   radar-dash:
-    image: tempeduck/radar-dash:latest
+    image: tempeduck/radar-dash:1.11.0
     container_name: radar-dash
     restart: unless-stopped
     ports:

@@ -1,0 +1,578 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#050b14">
+  <title>Flight Wall · {{BRAND_TITLE}}</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg:#050b14; --panel:#0a1524; --panel2:#0d1d31; --line:#1c3554;
+      --text:#eff6ff; --muted:#8da5c1; --blue:#4ea1ff; --cyan:#65d8ff;
+      --green:#45d483; --amber:#f3b65c; --red:#ff6577;
+      --protection-inset:0px;--protection-x:0px;--protection-y:0px;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing:border-box }
+    html,body { width:100%; min-height:100%; margin:0; background:var(--bg); color:var(--text) }
+    body { min-height:100vh; min-height:100dvh; overflow:hidden }
+    button,input,select { font:inherit }
+    button { color:inherit }
+    .app { height:100vh; height:100dvh; min-height:0; display:grid; grid-template-rows:auto minmax(0,1fr) auto; padding:calc(clamp(12px,2vw,28px) + var(--protection-inset)); gap:clamp(10px,1.6vw,20px); overflow:hidden; transform:translate(var(--protection-x),var(--protection-y)) }
+    header { display:flex; align-items:center; justify-content:space-between; gap:18px }
+    .brand { display:flex; align-items:center; gap:12px; min-width:0 }
+    .mark { width:42px; height:42px; border:2px solid var(--blue); border-radius:50%; position:relative; flex:none; box-shadow:0 0 28px #3189ff35 }
+    .mark:before,.mark:after { content:""; position:absolute; background:var(--blue); top:50%; left:50%; transform:translate(-50%,-50%) }
+    .mark:before { width:24px; height:2px }
+    .mark:after { width:2px; height:24px }
+    h1 { margin:0; font-size:clamp(19px,2.1vw,34px); letter-spacing:-.04em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+    .eyebrow { color:var(--blue); font-size:clamp(10px,.8vw,13px); letter-spacing:.16em; font-weight:800; text-transform:uppercase }
+    .header-right { display:flex; align-items:center; gap:10px; flex:none }
+    .clock { font-variant-numeric:tabular-nums; text-align:right; font-size:clamp(18px,2vw,31px); font-weight:650 }
+    .clock small { display:block; color:var(--muted); font-size:11px; font-weight:600; letter-spacing:.08em; text-transform:uppercase }
+    .icon-btn { width:42px; height:42px; border:1px solid var(--line); border-radius:10px; background:var(--panel); cursor:pointer }
+    .icon-btn:hover { border-color:var(--blue); background:var(--panel2) }
+    main { min-height:0; display:flex; align-items:stretch }
+    #cards { width:100%; min-height:0; display:grid; gap:clamp(8px,1.2vw,16px); grid-template-columns:repeat(var(--cols,1),minmax(0,1fr)); grid-template-rows:repeat(var(--rows,1),minmax(0,1fr)) }
+    .card { min-width:0; min-height:0; position:relative; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:clamp(10px,1.5vw,22px); padding:clamp(14px,2vw,28px); border:1px solid var(--line); border-radius:clamp(12px,1.3vw,20px); overflow:hidden; background:linear-gradient(135deg,var(--panel2),var(--panel)); box-shadow:0 18px 50px #0007 }
+    .card { container-type:inline-size; font-size:calc(1rem * var(--display-scale,1)) }
+    .card:before { content:""; position:absolute; inset:0 auto 0 0; width:4px; background:var(--blue) }
+    .card[data-cat="military"]:before { background:var(--red) }
+    .card[data-cat="government"]:before,.card[data-cat="police"]:before { background:var(--amber) }
+    .identity { min-width:0; display:flex; align-items:center; gap:clamp(10px,1.3vw,20px) }
+    .logo { width:clamp(48px,5vw,84px); height:clamp(48px,5vw,84px); flex:none; display:grid; place-items:center; border-radius:14px; border:1px solid var(--line); background:#fff; overflow:hidden; color:#10213a; font-weight:900; font-size:18px }
+    .logo img { width:86%; height:86%; object-fit:contain }
+    .flight { min-width:0 }
+    .callsign { font-size:clamp(26px,4.2vw,72px); line-height:.95; font-weight:820; letter-spacing:-.05em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+    .aircraft { margin-top:8px; color:var(--muted); font-size:clamp(11px,1.15vw,18px); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+    .distance { text-align:right; align-self:start }
+    .distance strong { display:block; color:var(--cyan); font-size:clamp(22px,3vw,52px); line-height:1; font-variant-numeric:tabular-nums }
+    .distance span { color:var(--muted); font-size:clamp(10px,.9vw,14px); text-transform:uppercase; letter-spacing:.09em }
+    .route { grid-column:1/-1; display:grid; grid-template-columns:auto minmax(80px,1fr) auto; gap:12px; align-items:center }
+    .airport { min-width:2.7ch; font-size:clamp(20px,2.8vw,48px); font-weight:760; letter-spacing:.02em }
+    .airport:last-child { text-align:right }
+    .route-line { position:relative; height:5px; border-radius:6px; background:#1c3858 }
+    .route-fill { height:100%; border-radius:inherit; background:linear-gradient(90deg,var(--blue),var(--cyan)) }
+    .plane { position:absolute; top:50%; transform:translate(-50%,-52%); font-size:clamp(15px,1.6vw,24px); filter:drop-shadow(0 0 6px var(--blue)) }
+    .metrics { grid-column:1/-1; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; align-self:end }
+    .metric { min-width:0; padding:clamp(8px,1vw,14px); border-radius:10px; background:#07111f99; border:1px solid #172d47 }
+    .metric label { display:block; color:var(--muted); font-size:clamp(9px,.75vw,12px); text-transform:uppercase; letter-spacing:.1em; font-weight:750 }
+    .metric strong { display:block; margin-top:3px; font-size:clamp(16px,2vw,32px); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-variant-numeric:tabular-nums }
+    .flight-context { grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px }
+    .context-item { min-width:0;padding:clamp(7px,.8vw,12px);border-radius:9px;background:#07111f70;border:1px solid #172d47 }
+    .context-item label { display:block;color:var(--muted);font-size:clamp(8px,.68vw,11px);text-transform:uppercase;letter-spacing:.09em;font-weight:750 }
+    .context-item strong { display:block;margin-top:3px;font-size:clamp(12px,1.25vw,20px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis }
+    body[data-protection-layout="left"] #cards { padding-right:clamp(3px,.45vw,9px) }
+    body[data-protection-layout="right"] #cards { padding-left:clamp(3px,.45vw,9px) }
+    body[data-protection-layout="tight"] #cards { gap:clamp(5px,.8vw,11px) }
+    body[data-theme="midnight"] { --bg:#02050b;--panel:#050b13;--panel2:#08121e;--line:#14263b }
+    body[data-theme="high-contrast"] { --bg:#000;--panel:#050505;--panel2:#0b0b0b;--line:#65758a;--text:#fff;--muted:#c5d0dc;--cyan:#fff }
+    body[data-layout="technical"] .card { background:var(--panel);border-radius:8px;box-shadow:none }
+    body[data-layout="technical"] .metrics { grid-template-columns:repeat(6,minmax(0,1fr)) }
+    body[data-layout="compact"] .card { padding:clamp(9px,1.2vw,16px);gap:8px }
+    body[data-layout="compact"] .logo,body[data-layout="compact"] .aircraft,body[data-layout="compact"] .route-line { display:none }
+    body[data-layout="compact"] .callsign { font-size:clamp(22px,3vw,48px) }
+    body[data-layout="compact"] .metrics { grid-template-columns:repeat(4,minmax(0,1fr)) }
+    body[data-layout="hero"] #cards { grid-template-columns:1fr!important;grid-template-rows:1fr!important }
+    body[data-layout="hero"] .callsign { font-size:clamp(48px,8vw,130px) }
+    body[data-layout="hero"] .logo { width:clamp(80px,10vw,170px);height:clamp(80px,10vw,170px) }
+    body[data-layout="hero"] .metrics { grid-template-columns:repeat(6,minmax(0,1fr)) }
+    body[data-layout="arrivals"] .route { order:-1;padding:clamp(8px,1vw,16px);background:#07111f99;border-radius:12px }
+    body[data-layout="arrivals"] .airport { font-size:clamp(28px,4.2vw,72px) }
+    body[data-layout="text-only"] .logo { display:none }
+    body[data-layout="text-only"] .card { box-shadow:none;background:var(--panel);border-radius:4px }
+    @container (max-width:520px) {
+      .logo { display:none }
+      .aircraft { font-size:10px }
+      .route { gap:6px }
+      .metrics { grid-template-columns:repeat(2,minmax(0,1fr))!important }
+      .flight-context { grid-template-columns:1fr }
+      .metric:nth-child(n+5) { display:none }
+    }
+    @media (max-height:500px) {
+      .aircraft,.route-line { display:none }
+      .metric { padding:6px }
+    }
+    .empty { width:100%; display:grid; place-items:center; text-align:center; border:1px solid var(--line); border-radius:20px; background:radial-gradient(circle at center,#10233c,#070f1b 65%); padding:30px }
+    .empty .big-clock { font-size:clamp(64px,15vw,220px); line-height:1; font-weight:720; letter-spacing:-.07em; font-variant-numeric:tabular-nums }
+    .empty h2 { margin:24px 0 6px; font-size:clamp(20px,2vw,34px) }
+    .empty p { color:var(--muted); margin:0; font-size:clamp(12px,1.2vw,18px) }
+    footer { min-height:18px; display:flex; align-items:center; justify-content:space-between; color:var(--muted); font-size:clamp(10px,.8vw,13px) }
+    .status { display:flex; align-items:center; gap:8px }
+    .dot { width:8px; height:8px; border-radius:50%; background:var(--green); box-shadow:0 0 12px var(--green) }
+    .dot.stale { background:var(--amber); box-shadow:0 0 12px var(--amber) }
+    .dot.offline { background:var(--red); box-shadow:0 0 12px var(--red) }
+    .pager { display:flex; align-items:center; gap:8px }
+    .pager i { width:6px; height:6px; border-radius:50%; background:#34506e }
+    .pager i.active { width:18px; border-radius:6px; background:var(--blue) }
+    .drawer-backdrop { position:fixed; inset:0; background:#0008; opacity:0; pointer-events:none; transition:.2s; z-index:10 }
+    .drawer { position:fixed; z-index:11; top:0; right:0; width:min(390px,92vw); height:100%; padding:22px; overflow:auto; transform:translateX(102%); transition:.22s ease; background:#091525; border-left:1px solid var(--line); box-shadow:-20px 0 60px #0009 }
+    body.settings-open .drawer { transform:none }
+    body.settings-open .drawer-backdrop { opacity:1; pointer-events:auto }
+    body.settings-open .app { filter:none }
+    .schedule-screen { display:none; width:100%; place-items:center; text-align:center }
+    .schedule-screen .big-clock { font-size:clamp(72px,18vw,260px);line-height:1;font-weight:720;letter-spacing:-.07em;font-variant-numeric:tabular-nums }
+    .schedule-screen p { color:var(--muted);font-size:clamp(12px,1.2vw,18px);letter-spacing:.12em;text-transform:uppercase }
+    .schedule-settings { display:none;position:fixed;z-index:9;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right)) }
+    body[data-schedule-mode="clock"] .app { grid-template-rows:1fr }
+    body[data-schedule-mode="clock"] .app header,body[data-schedule-mode="clock"] .app #cards,body[data-schedule-mode="clock"] .app footer { display:none }
+    body[data-schedule-mode="clock"] .app main,body[data-schedule-mode="clock"] .schedule-screen { display:grid }
+    body[data-schedule-mode="clock"] .schedule-settings { display:block }
+    body[data-schedule-mode="blank"] { background:#000 }
+    body[data-schedule-mode="blank"] .app { visibility:hidden }
+    body[data-schedule-mode="blank"] .schedule-settings { display:block;opacity:0;border-color:transparent;background:transparent }
+    body[data-schedule-mode="blank"] .schedule-settings:is(:hover,:focus-visible) { opacity:.45;background:#050505;border-color:#333 }
+    body.settings-open[data-schedule-mode="clock"] .app header,body.settings-open[data-schedule-mode="clock"] .app #cards,body.settings-open[data-schedule-mode="clock"] .app footer { display:flex }
+    body.settings-open[data-schedule-mode="clock"] .app #cards { display:grid }
+    body.settings-open[data-schedule-mode="clock"] .app { grid-template-rows:auto 1fr auto }
+    body.settings-open[data-schedule-mode="clock"] .schedule-screen { display:none }
+    body.settings-open[data-schedule-mode="blank"] .app { visibility:visible }
+    body.settings-open .schedule-settings { display:none }
+    .drawer-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:20px }
+    .drawer h2 { margin:0 }
+    .drawer-section { margin:18px 0; padding-top:18px; border-top:1px solid var(--line) }
+    .drawer-section:first-of-type { margin-top:0; padding-top:0; border-top:0 }
+    .drawer-section h3 { margin:0 0 6px; color:var(--cyan); font-size:12px; letter-spacing:.1em; text-transform:uppercase }
+    .drawer-section-intro { margin:0 0 12px; color:var(--muted); font-size:11px; line-height:1.45 }
+    .field { margin:14px 0 }
+    .field>label { display:block; color:#b9cbe0; margin-bottom:6px; font-size:13px; font-weight:700 }
+    .field input[type="number"],.field select { width:100%; color:var(--text); padding:10px 11px; border-radius:8px; background:#06101d; border:1px solid var(--line) }
+    .field select:disabled { color:var(--muted); opacity:.72 }
+    .check { display:flex; align-items:center; gap:9px; margin:10px 0; color:#cad8e8; font-size:13px }
+    .check input { accent-color:var(--blue) }
+    .categories { display:grid; grid-template-columns:1fr 1fr }
+    .actions { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:22px }
+    .action { padding:11px; border:1px solid var(--line); border-radius:8px; background:var(--panel2); cursor:pointer }
+    .action.primary { border-color:var(--blue); background:#16375c }
+    .selection-summary { padding:11px; border:1px solid #25496f; border-radius:8px; background:#07111f; color:#b9cbe0; font-size:11px; line-height:1.5 }
+    .selection-summary strong { color:var(--text) }
+    .setup-links { display:grid; gap:8px; margin-top:12px }
+    .setup-link { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:11px; border:1px solid var(--line); border-radius:8px; background:var(--panel2); color:var(--text); text-decoration:none; font-size:12px; font-weight:700 }
+    .setup-link:hover,.setup-link:focus-visible { border-color:var(--blue); background:#16375c }
+    .hint { color:var(--muted); font-size:11px; line-height:1.45 }
+    .diagnostics { display:none;position:fixed;z-index:8;left:max(10px,env(safe-area-inset-left));bottom:max(10px,env(safe-area-inset-bottom));width:min(430px,calc(100vw - 20px));max-height:min(70vh,620px);overflow:auto;padding:12px;border:1px solid #31577e;border-radius:10px;background:#020811ee;color:#b9cbe0;box-shadow:0 12px 40px #000a;font:11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap }
+    .diagnostics h2 { margin:0 0 7px;color:var(--cyan);font-size:12px;text-transform:uppercase;letter-spacing:.1em }
+    body.debug-enabled .diagnostics { display:block }
+    @media (max-width:700px) {
+      .app { padding:calc(10px + var(--protection-inset)) }
+      .mark { width:32px; height:32px }
+      .header-right .clock { display:none }
+      .card { grid-template-columns:1fr auto }
+      #cards .card:last-child:nth-child(odd):not(:only-child) { grid-column:1/-1 }
+      .metrics { grid-template-columns:repeat(2,minmax(0,1fr)) }
+      .logo { display:none }
+      body:is([data-card-count="3"],[data-card-count="4"],[data-card-count="5"]) .flight-context { display:none }
+      body:is([data-card-count="4"],[data-card-count="5"]) .card { grid-template-columns:1fr;padding:9px;gap:4px }
+      body:is([data-card-count="4"],[data-card-count="5"]) .card .aircraft,
+      body:is([data-card-count="4"],[data-card-count="5"]) .card .route,
+      body:is([data-card-count="4"],[data-card-count="5"]) .card .metrics { display:none }
+      body:is([data-card-count="4"],[data-card-count="5"]) .card .callsign { font-size:clamp(18px,6vw,26px) }
+      body:is([data-card-count="4"],[data-card-count="5"]) .card .distance { text-align:left;align-self:end }
+      body:is([data-card-count="4"],[data-card-count="5"]) .card .distance strong { font-size:clamp(16px,5vw,23px) }
+      body:is([data-card-count="4"],[data-card-count="5"]) .card .distance span { display:none }
+    }
+    @media (min-width:701px) and (max-width:1100px), (min-width:701px) and (max-height:800px) {
+      body:is([data-card-count="4"],[data-card-count="5"]) .flight-context { display:none }
+    }
+    @media (prefers-reduced-motion:reduce) { * { transition:none!important } }
+  </style>
+  <link rel="stylesheet" href="/v1-shared.css">
+  <link rel="stylesheet" href="/v1-wall.css">
+</head>
+<body class="v1-page wall-page">
+<div class="app" id="wall-app">
+  <header>
+    <div class="brand"><div class="mark" aria-hidden="true"></div><div><div class="eyebrow" id="preset-label">Live flight wall</div><h1>{{BRAND_HOST}}</h1></div></div>
+    <div class="header-right"><div class="clock" id="header-clock">--:--<small id="header-date"></small></div><button class="icon-btn" id="fullscreen" title="Toggle fullscreen" aria-label="Toggle fullscreen">⛶</button><button class="icon-btn" id="settings" title="Display settings" aria-label="Display settings">⚙</button></div>
+  </header>
+  <main><div id="cards" aria-live="polite"></div><section class="schedule-screen" id="schedule-screen"><div><div class="big-clock" id="schedule-clock">--:--</div><p id="schedule-label">Outside active hours</p></div></section></main>
+  <footer><div class="status"><span class="dot offline" id="status-dot"></span><span id="status-text">Connecting…</span></div><div class="pager" id="pager"></div><div id="updated">Waiting for data</div></footer>
+</div>
+<button class="icon-btn schedule-settings" id="schedule-settings" title="Display settings" aria-label="Open display settings">⚙</button>
+<div class="drawer-backdrop" id="backdrop"></div>
+<aside class="diagnostics" id="diagnostics" aria-label="Safe Wall diagnostics"><h2>Wall diagnostics</h2><div id="diagnostic-content">Starting…</div></aside>
+<aside class="drawer" id="wall-settings-drawer" role="dialog" aria-modal="true" aria-labelledby="wall-settings-title" aria-hidden="true" inert>
+  <div class="drawer-head"><h2 id="wall-settings-title">Display settings</h2><button class="icon-btn" id="close-settings" aria-label="Close settings">×</button></div>
+  <section class="drawer-section" aria-labelledby="saved-config-title">
+    <h3 id="saved-config-title">Saved configuration</h3>
+    <p class="drawer-section-intro">Choose a display profile or a single aircraft preset. Presets carry their saved circle or polygon area.</p>
+    <div class="field"><label for="display-profile">Display profile</label><select id="display-profile"><option value="">Default presentation</option></select></div>
+    <div class="field"><label for="preset">Aircraft preset and area</label><select id="preset"><option value="">Browser defaults</option></select></div>
+    <div class="selection-summary" id="selection-summary" aria-live="polite">Loading saved Wall configuration…</div>
+    <div class="setup-links">
+      <a class="setup-link" href="/admin/settings#areas" target="_blank" rel="noopener"><span>Manage areas, polygons, presets, profiles, schedules, and takeovers</span><span aria-hidden="true">↗</span></a>
+      <a class="setup-link" href="/admin/settings#flight-wall" target="_blank" rel="noopener"><span>Manage shared Wall defaults</span><span aria-hidden="true">↗</span></a>
+    </div>
+  </section>
+  <section class="drawer-section" aria-labelledby="temporary-title">
+    <h3 id="temporary-title">Temporary overrides</h3>
+    <p class="drawer-section-intro">These controls affect this browser view. A saved preset's server-side area and filters still determine which aircraft are eligible.</p>
+    <div class="field"><label for="count">Aircraft per page</label><select id="count"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+    <div class="field"><label for="rotate">Rotation interval</label><select id="rotate"><option value="5">5 seconds</option><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="0">Do not rotate</option></select></div>
+    <div class="field"><label for="radius">Maximum distance (nm; 0 = server default)</label><input id="radius" type="number" min="0" max="300" step="1"></div>
+    <div class="field"><label for="min-alt">Minimum altitude (ft)</label><input id="min-alt" type="number" min="0" max="100000" step="500"></div>
+    <div class="field"><label for="max-alt">Maximum altitude (ft; 0 = no limit)</label><input id="max-alt" type="number" min="0" max="100000" step="500"></div>
+    <div class="field"><label>Aircraft categories</label><div class="categories" id="categories"></div></div>
+    <label class="check"><input id="hide-ground" type="checkbox"> Hide aircraft on the ground</label>
+    <label class="check"><input id="require-route" type="checkbox"> Hide aircraft without a route</label>
+    <label class="check"><input id="show-photo" type="checkbox"> Show aircraft photos</label>
+    <label class="check"><input id="show-clock" type="checkbox"> Show clock when no flights match</label>
+    <div class="field"><label for="units">Units</label><select id="units"><option value="us">US (ft, kt, nm)</option><option value="metric">Metric (m, km/h, km)</option></select></div>
+    <p class="hint">URL parameters such as <code>?count=3&amp;radius=20&amp;rotate=10</code> override saved defaults for this view.</p>
+    <div class="actions"><button class="action" id="reset">Reset overrides</button><button class="action primary" id="save">Apply</button></div>
+  </section>
+</aside>
+<script src="/wall-stability.js"></script>
+<script src="/wall-takeover.js"></script>
+<script src="/wall-schedule.js"></script>
+<script src="/wall-protection.js"></script>
+<script src="/wall-recovery.js"></script>
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const query=new URLSearchParams(location.search),scheduleBypass=query.get('schedule')==='off',debugEnabled=query.get('debug')==='1';
+  const appVersion='{{VERSION}}';
+  const categoryOptions = [
+    ['commercial','Commercial'],['ga','General aviation'],['helicopter','Helicopter'],
+    ['military','Military'],['government','Government'],['police','Police'],['unknown','Unknown']
+  ];
+  const defaultFields=['logo','identity','aircraft','route','progress','altitude','speed','heading','vertical_rate','distance','bearing'];
+  const defaultSchedule={enabled:false,timezone:'America/Chicago',windows:[],outside_mode:'normal',outside_brightness_percent:25,allow_takeovers_outside_hours:false};
+  const defaultNight={enabled:false,start:'21:00',end:'06:00',theme:'midnight',brightness_percent:55};
+  const defaultProtection={enabled:false,pixel_shift:{enabled:true,maximum_pixels:4,interval_seconds:120},layout_move:{enabled:true,interval_minutes:15}};
+  const defaultRecovery={session_cache:true,auto_reload:false,reload_after_failures:10};
+  const defaults = { count:3, rotate:10, presetRotate:30, radius:0, minAlt:0, maxAlt:0, hideGround:true, requireRoute:false, showPhoto:false, showClock:true, units:'us', categories:categoryOptions.map(x=>x[0]), layout:'default', fields:defaultFields, scale:1, theme:'dark', accent:'#3b82f6', stability:{minimum_slot_seconds:20,takeover_score_delta:25,maximum_slot_seconds:0}, takeover:{enabled:false,rules:{}},schedule:defaultSchedule,night:defaultNight,visualProtection:defaultProtection,recovery:defaultRecovery };
+  let config = loadConfig(), aircraft = [], visible = [], page = 0, lastSuccess = 0, rotateTimer, wakeLock;
+  let serverDefaults = { ...defaults, categories:[...defaults.categories] };
+  let savedAreas = [], savedPresets = [], savedDisplays = [], presetIds = [], presetIndex = 0, activePreset = null, activeDisplay = null, presetTimer, emptyPresetSkips = 0;
+  const stabilizer=WallStability.create();
+  const takeoverManager=WallTakeover.create();
+  let takeoverResult={state:'normal',active:null}, takeoverCandidates=[], followedStatus=[], interruptedPage=0;
+  let scheduleState=WallSchedule.resolve({theme:defaults.theme,schedule:defaultSchedule,night:defaultNight},new Date(),{bypass:true,includeNextTransition:false});
+  const protectionMedia=matchMedia('(prefers-reduced-motion: reduce)');
+  let protectionPixelTimer,protectionLayoutTimer,protectionPixelStep=0,protectionLayoutStep=0;
+  let pollScheduler,configVersion='unknown',pollFailures=0,pollStatus='idle',pollNextDelay=0,cacheState={restored:false,saved_at:0,truncated:false},reloadAttempted=false;
+  const CACHE_KEY='radar.wall.last-known.v1',RELOAD_KEY='radar.wall.reload-attempts.v1';
+  if(debugEnabled)document.body.classList.add('debug-enabled');
+
+  function loadConfig() {
+    return applyQueryOverrides({ ...defaults, categories:[...defaults.categories] });
+  }
+  function applyQueryOverrides(value) {
+    const c = { ...value };
+    const q = new URLSearchParams(location.search);
+    for (const key of ['count','rotate','radius','minAlt','maxAlt']) if (q.has(key)) c[key] = Number(q.get(key));
+    if (q.has('units')) c.units = q.get('units') === 'metric' ? 'metric' : 'us';
+    return normalize(c);
+  }
+  function normalize(c) {
+    c.count = Math.max(1,Math.min(5,Number(c.count)||3));
+    c.rotate = [0,5,10,15].includes(Number(c.rotate)) ? Number(c.rotate) : 10;
+    c.presetRotate = [0,15,30,60,120].includes(Number(c.presetRotate)) ? Number(c.presetRotate) : 30;
+    for (const k of ['radius','minAlt','maxAlt']) c[k] = Math.max(0,Number(c[k])||0);
+    c.categories = Array.isArray(c.categories) ? c.categories : [...defaults.categories];
+    c.fields = Array.isArray(c.fields) ? c.fields : [...defaultFields];
+    c.layout = ['default','technical','compact','hero','arrivals','text-only'].includes(c.layout) ? c.layout : 'default';
+    c.scale = Math.max(.75,Math.min(1.5,Number(c.scale)||1));
+    const stability=c.stability||defaults.stability;c.stability={minimum_slot_seconds:Math.max(0,Number(stability.minimum_slot_seconds)||0),takeover_score_delta:Math.max(0,Math.min(100,Number(stability.takeover_score_delta)||0)),maximum_slot_seconds:Math.max(0,Number(stability.maximum_slot_seconds)||0)};
+    c.takeover=c.takeover||defaults.takeover;
+    c.schedule={...defaultSchedule,...(c.schedule||{}),windows:[...(c.schedule?.windows||[])]};
+    c.night={...defaultNight,...(c.night||{})};
+    const protection=c.visualProtection||c.visual_protection||defaultProtection;
+    c.visualProtection={...defaultProtection,...protection,pixel_shift:{...defaultProtection.pixel_shift,...(protection.pixel_shift||{})},layout_move:{...defaultProtection.layout_move,...(protection.layout_move||{})}};
+    c.recovery={...defaultRecovery,...(c.recovery||{})};
+    return c;
+  }
+  function populateForm() {
+    $('display-profile').innerHTML='<option value="">Default presentation</option>'+savedDisplays.map(d=>`<option value="${d.id}" ${activeDisplay?.id===d.id?'selected':''}>${d.name}</option>`).join('');
+    $('preset').innerHTML='<option value="">Browser defaults</option>'+savedPresets.map(p=>`<option value="${p.id}" ${activePreset?.id===p.id?'selected':''}>${presetOptionLabel(p)}</option>`).join('');
+    writeOverrideForm(config);
+    updateSavedSelectionUI();
+  }
+  function writeOverrideForm(value){
+    $('count').value=value.count;$('rotate').value=value.rotate;$('radius').value=value.radius;
+    $('min-alt').value=value.minAlt;$('max-alt').value=value.maxAlt;$('hide-ground').checked=value.hideGround;
+    $('require-route').checked=value.requireRoute;$('show-photo').checked=value.showPhoto;$('show-clock').checked=value.showClock;$('units').value=value.units;
+    $('categories').innerHTML=categoryOptions.map(([key,label])=>`<label class="check"><input type="checkbox" data-category="${key}" ${value.categories.includes(key)?'checked':''}> ${label}</label>`).join('');
+  }
+  function areaTypeLabel(type){return type==='polygon'?'Polygon':type==='circle'?'Custom circle':type==='receiver'?'Receiver-centered radius':'Unknown area'}
+  function areaForPreset(preset){return savedAreas.find(area=>area.id===preset?.area_id)||null}
+  function presetOptionLabel(preset){const area=areaForPreset(preset);return area?`${preset.name} · ${area.name} (${areaTypeLabel(area.type)})`:preset.name}
+  function updateSavedSelectionUI(){
+    const display=savedDisplays.find(d=>d.id===$('display-profile').value)||null;
+    $('preset').disabled=!!display;
+    let html;
+    if(display){
+      const presets=display.preset_ids.map(id=>savedPresets.find(p=>p.id===id)).filter(Boolean);
+      const areas=[...new Map(presets.map(p=>{const area=areaForPreset(p);return area?[area.id,`${area.name} (${areaTypeLabel(area.type)})`]:null}).filter(Boolean)).values()];
+      html=`<strong>${esc(display.name)}</strong><br>${presets.length?`Presets: ${presets.map(p=>esc(p.name)).join(' · ')}`:'No enabled presets'}${areas.length?`<br>Areas: ${areas.map(esc).join(' · ')}`:''}`;
+    }else{
+      const preset=savedPresets.find(p=>p.id===$('preset').value)||null,area=areaForPreset(preset);
+      html=preset?`<strong>${esc(preset.name)}</strong><br>${area?`Area: ${esc(area.name)} · ${areaTypeLabel(area.type)}`:'Area information unavailable'}`:'<strong>Browser defaults</strong><br>Receiver radius and temporary filters';
+    }
+    $('selection-summary').innerHTML=html;
+  }
+  function savedSelectionChanged(){
+    updateSavedSelectionUI();
+    const display=savedDisplays.find(d=>d.id===$('display-profile').value)||null;
+    const preset=display?savedPresets.find(p=>p.id===display.preset_ids[0]):savedPresets.find(p=>p.id===$('preset').value);
+    let value=normalize({...serverDefaults,categories:[...serverDefaults.categories]});
+    if(display)value=normalize({...value,count:display.count,rotate:display.page_rotate_seconds,units:display.units,showPhoto:display.show_photo,showClock:display.show_clock,radius:0,minAlt:0,maxAlt:0,hideGround:false,requireRoute:false,categories:[...defaults.categories]});
+    else if(preset)value=normalize({...value,count:preset.count,rotate:preset.rotate_seconds,units:preset.units,showPhoto:preset.show_photo,radius:0,minAlt:0,maxAlt:0,hideGround:false,requireRoute:false,categories:[...defaults.categories]});
+    writeOverrideForm(value);
+  }
+  function syncSelectionUrl(displayId,presetId){
+    const url=new URL(location.href);
+    url.searchParams.delete('display');url.searchParams.delete('preset');url.searchParams.delete('presets');
+    if(displayId)url.searchParams.set('display',displayId);
+    else if(presetId)url.searchParams.set('preset',presetId);
+    history.replaceState(null,'',url.pathname+(url.search?url.search:'')+url.hash);
+  }
+  function readForm() {
+    return normalize({ ...config, count:Number($('count').value), rotate:Number($('rotate').value), radius:Number($('radius').value), minAlt:Number($('min-alt').value), maxAlt:Number($('max-alt').value), hideGround:$('hide-ground').checked, requireRoute:$('require-route').checked, showPhoto:$('show-photo').checked, showClock:$('show-clock').checked, units:$('units').value, categories:[...document.querySelectorAll('[data-category]:checked')].map(x=>x.dataset.category) });
+  }
+  function applyConfig(save=true) {
+    const display=savedDisplays.find(d=>d.id===$('display-profile').value), chosen=$('preset').value;
+    if(display){applyDisplayProfile(display,false);presetIds=[...display.preset_ids];presetIndex=0;applySavedPreset(savedPresets.find(p=>p.id===presetIds[0]),false)}
+    else{activeDisplay=null;takeoverManager.reset();takeoverResult={state:'normal',active:null};config=normalize({...config,layout:defaults.layout,fields:[...defaultFields],scale:defaults.scale,theme:defaults.theme,accent:defaults.accent,presetRotate:defaults.presetRotate,stability:{...defaults.stability},takeover:defaults.takeover,schedule:defaultSchedule,night:defaultNight,visualProtection:defaultProtection,recovery:defaultRecovery});presetIds=chosen?[chosen]:[];presetIndex=0;if(chosen)applySavedPreset(savedPresets.find(p=>p.id===chosen),false);else activePreset=null}
+    config=readForm();
+    syncSelectionUrl(display?.id||'',display?'':chosen);
+    page=0;refreshSchedule(false);filter();scheduleRotation();schedulePresetRotation();scheduleProtection(true);closeSettings();requestPoll();
+  }
+  function altitude(ac) { const n=Number(ac.alt_baro); return Number.isFinite(n)?n:0 }
+  function pageSize(){return config.layout==='hero'?1:config.count}
+  function stabilityContext(){return JSON.stringify([activeDisplay?.id||'',activePreset?.id||'',config.radius,config.minAlt,config.maxAlt,config.hideGround,config.requireRoute,[...config.categories].sort()])}
+  function takeoverVisible(){return Boolean(takeoverResult.active&&scheduleState.render_takeover)}
+  function refreshSchedule(renderNow=true){
+    const prior=[scheduleState.state,scheduleState.visual_mode,scheduleState.render_takeover,scheduleState.theme,scheduleState.brightness_percent].join('|');
+    const profile={theme:activeDisplay?.theme||config.theme||'dark',schedule:activeDisplay?.schedule||defaultSchedule,night:activeDisplay?.night||defaultNight};
+    const resolved=WallSchedule.resolve(profile,new Date(),{bypass:scheduleBypass,takeover:!!takeoverResult.active,includeNextTransition:debugEnabled});
+    const settingsOpen=document.body.classList.contains('settings-open');
+    scheduleState={...resolved,visual_mode:settingsOpen?'normal':(resolved.render_takeover?'normal':resolved.mode),theme:settingsOpen?(config.theme||'dark'):resolved.theme,brightness_percent:settingsOpen?100:resolved.brightness_percent};
+    document.body.dataset.scheduleState=scheduleState.state;document.body.dataset.scheduleMode=scheduleState.visual_mode;
+    document.documentElement.style.setProperty('--schedule-brightness',String(scheduleState.brightness_percent/100));
+    $('wall-app').style.filter=`brightness(${scheduleState.brightness_percent/100})`;
+    $('wall-app').style.gridTemplateRows=scheduleState.visual_mode==='clock'?'1fr':'auto minmax(0px, 1fr) auto';
+    $('schedule-label').textContent=scheduleState.night?'Night presentation · outside active hours':'Outside active hours';
+    const next=[scheduleState.state,scheduleState.visual_mode,scheduleState.render_takeover,scheduleState.theme,scheduleState.brightness_percent].join('|');
+    if(prior!==next){scheduleRotation();schedulePresetRotation();scheduleProtection();if(renderNow)filter()}
+    else if(renderNow)render();
+    else applyProtection();
+    updateDiagnostics();
+  }
+  function applyProtection(){
+    const value=WallProtection.resolve(config.visualProtection||defaultProtection,{pixelStep:protectionPixelStep,layoutStep:protectionLayoutStep,reducedMotion:protectionMedia.matches,settingsOpen:document.body.classList.contains('settings-open'),mode:scheduleState.visual_mode});
+    document.documentElement.style.setProperty('--protection-inset',`${value.inset}px`);document.documentElement.style.setProperty('--protection-x',`${value.x}px`);document.documentElement.style.setProperty('--protection-y',`${value.y}px`);
+    document.body.dataset.protectionLayout=value.layout;document.body.dataset.protectionActive=String(value.active);
+  }
+  function scheduleProtection(reset=false){
+    clearInterval(protectionPixelTimer);clearInterval(protectionLayoutTimer);if(reset){protectionPixelStep=0;protectionLayoutStep=0}applyProtection();
+    const p=config.visualProtection||defaultProtection,paused=!p.enabled||protectionMedia.matches||document.body.classList.contains('settings-open')||scheduleState.visual_mode==='blank';if(paused)return;
+    if(p.pixel_shift?.enabled)protectionPixelTimer=setInterval(()=>{protectionPixelStep=(protectionPixelStep+1)%WallProtection.POSITIONS.length;applyProtection()},Number(p.pixel_shift.interval_seconds)*1000);
+    if(p.layout_move?.enabled&&scheduleState.visual_mode!=='clock')protectionLayoutTimer=setInterval(()=>{protectionLayoutStep=(protectionLayoutStep+1)%WallProtection.LAYOUT_VARIANTS.length;applyProtection()},Number(p.layout_move.interval_minutes)*60000);
+  }
+  function recoveryConfig(){return activeDisplay?.recovery||config.recovery||defaultRecovery}
+  function cacheContext(){return WallRecovery.contextKey(activeDisplay?.id||'',activePreset?.id||'')}
+  function persistResponse(data){
+    if(!recoveryConfig().session_cache)return;
+    try{const raw=WallRecovery.createEnvelope(data,cacheContext());if(raw)sessionStorage.setItem(CACHE_KEY,raw)}catch{}
+  }
+  function restoreSession(){
+    if(!recoveryConfig().session_cache)return false;
+    try{const restored=WallRecovery.restoreEnvelope(sessionStorage.getItem(CACHE_KEY),cacheContext());if(!restored)return false;cacheState={restored:true,saved_at:restored.saved_at,truncated:restored.truncated};applyPayload(restored.data,true);return true}catch{return false}
+  }
+  function reloadAttempts(){try{return JSON.parse(sessionStorage.getItem(RELOAD_KEY)||'[]')}catch{return []}}
+  function maybeReload(){
+    const decision=WallRecovery.reloadDecision(recoveryConfig(),pollFailures,navigator.onLine,reloadAttempts());
+    try{sessionStorage.setItem(RELOAD_KEY,JSON.stringify(decision.attempts))}catch{}
+    if(decision.reload&&!reloadAttempted){reloadAttempted=true;pollStatus='reloading';updateDiagnostics();setTimeout(()=>location.reload(),250)}
+  }
+  function updateDiagnostics(){
+    if(!debugEnabled||!$('diagnostic-content'))return;
+    const now=Date.now(),next=scheduleState.next_transition_at?new Date(scheduleState.next_transition_at).toLocaleString():'none',last=lastSuccess?`${Math.max(0,Math.round((now-lastSuccess)/1000))}s ago`:'none';
+    const cache=cacheState.restored?`restored · ${Math.max(0,Math.round((now-cacheState.saved_at)/1000))}s old${cacheState.truncated?' · truncated':''}`:'not restored';
+    const takeover=takeoverResult.active?takeoverResult.active.trigger.type:'none',scheduler=pollScheduler?.state()||{};
+    $('diagnostic-content').textContent=[`Display: ${activeDisplay?.id||'default'}`,`Preset: ${activePreset?.id||'browser-default'}`,`Schedule: ${scheduleState.state} · ${activeDisplay?.schedule?.timezone||defaultSchedule.timezone}`,`Next transition: ${next}`,`Poll: ${pollStatus} · failures ${pollFailures} · next ${Math.round((pollNextDelay||scheduler.next_delay_ms||0)/1000)}s`, `In flight: ${scheduler.in_flight?'yes':'no'} · queued ${scheduler.queued?'yes':'no'}`,`Last live success: ${last}`,`Session cache: ${cache}`,`Takeover: ${takeover}`,`Viewport: ${innerWidth}×${innerHeight} · DPR ${devicePixelRatio}`,`Layout: ${config.layout} · reduced motion ${protectionMedia.matches?'yes':'no'}`,`Versions: app ${appVersion} · config ${configVersion}`].join('\n');
+  }
+  function requestPoll(){pollScheduler?.request()}
+  function filter() {
+    if(takeoverVisible()){visible=[takeoverResult.active.aircraft];page=0;return render()}
+    const candidates=aircraft.filter(ac => {
+      const alt=altitude(ac), cat=ac.display_category||'unknown';
+      return (!config.radius || ac.dist_nm<=config.radius) && alt>=config.minAlt && (!config.maxAlt || alt<=config.maxAlt) && (!config.hideGround || !ac.on_ground) && (!config.requireRoute || (ac.origin&&ac.destination)) && config.categories.includes(cat);
+    });
+    visible=stabilizer.reconcile(candidates,config.stability,stabilityContext());
+    const pages=Math.max(1,Math.ceil(visible.length/pageSize())); if(page>=pages) page=0; render();
+  }
+  function esc(v) { return String(v??'').replace(/[&<>'"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[ch])) }
+  function fmt(n,d=0) { return Number.isFinite(Number(n)) ? Number(n).toLocaleString(undefined,{maximumFractionDigits:d}) : '—' }
+  function bearing(lat1,lon1,lat2,lon2) {
+    if([lat1,lon1,lat2,lon2].some(v=>v==null)) return null;
+    const r=Math.PI/180, y=Math.sin((lon2-lon1)*r)*Math.cos(lat2*r), x=Math.cos(lat1*r)*Math.sin(lat2*r)-Math.sin(lat1*r)*Math.cos(lat2*r)*Math.cos((lon2-lon1)*r);
+    return (Math.atan2(y,x)/r+360)%360;
+  }
+  function cardinal(deg) { return deg==null?'': ['N','NE','E','SE','S','SW','W','NW'][Math.round(deg/45)%8] }
+  function show(field){return config.fields.includes(field)}
+  function logo(ac) {
+    const prefix=(ac.flight||'').trim().slice(0,3).toUpperCase();
+    if(config.showPhoto && ac.photo_thumb) return `<div class="logo"><img src="${esc(ac.photo_thumb)}" alt=""></div>`;
+    if(/^[A-Z]{3}$/.test(prefix)) return `<div class="logo"><img src="https://www.flightaware.com/images/airline_logos/90p/${prefix}.png" alt="${prefix}" onerror="this.parentElement.textContent='${prefix}'"></div>`;
+    return `<div class="logo">✈</div>`;
+  }
+  function metric(label,value) { return `<div class="metric"><label>${label}</label><strong>${value}</strong></div>` }
+  function card(ac,station) {
+    const metricMode=config.units==='metric', alt=altitude(ac), dist=metricMode?ac.dist_nm*1.852:ac.dist_nm, speed=metricMode?ac.gs*1.852:ac.gs;
+    const brg=bearing(station?.lat,station?.lon,ac.lat,ac.lon), vr=Number(ac.vert_rate), progress=Number.isFinite(Number(ac.progress))?Number(ac.progress):50;
+    const altText=ac.on_ground?'GROUND':metricMode?`${fmt(alt*.3048)} m`:`${fmt(alt)} ft`;
+    const speedText=metricMode?`${fmt(speed)} km/h`:`${fmt(speed)} kt`, distText=`${fmt(dist,1)} ${metricMode?'km':'nm'}`;
+    const vrText=Number.isFinite(vr)?`${vr>0?'↑':vr<0?'↓':'→'} ${fmt(Math.abs(metricMode?vr*.00508:vr))} ${metricMode?'m/s':'fpm'}`:'—';
+    const name=ac.flight||ac.registration||ac.hex||'Unknown';
+    const descriptor=[ac.manufacturer,ac.type,ac.registration].filter(Boolean).join(' · ') || (ac.display_category||'unknown').replace('_',' ');
+    const metrics=[show('altitude')&&metric('Altitude',altText),show('speed')&&metric('Ground speed',speedText),show('heading')&&metric('Heading',ac.track==null?'—':`${fmt(ac.track)}° ${cardinal(ac.track)}`),show('vertical_rate')&&metric('Vertical rate',vrText),show('squawk')&&metric('Squawk',esc(ac.squawk||'—')),show('category')&&metric('Category',esc(ac.display_category||'unknown'))].filter(Boolean).join('');
+    const ctx=ac.context||{},remainingDistance=metricMode?ctx.remaining_distance_km:Number(ctx.remaining_distance_km)/1.852;
+    const confidenceItem=show('route_confidence')&&ac.route_confidence?`<div class="context-item"><label>Route confidence</label><strong>${esc(ac.route_confidence)}</strong></div>`:'';
+    const otherContextItems=[show('route_context')&&ctx.route_context?`<div class="context-item"><label>Route relationship</label><strong>${esc(ctx.route_context[0].toUpperCase()+ctx.route_context.slice(1))}</strong></div>`:'',show('remaining')&&Number.isFinite(Number(ctx.remaining_distance_km))&&ctx.estimated_arrival_at?`<div class="context-item"><label>Approx. remaining</label><strong>${fmt(remainingDistance)} ${metricMode?'km':'nm'} · ${fmt(ctx.estimated_minutes_remaining)} min</strong></div><div class="context-item"><label>Approx. arrival</label><strong>${new Date(ctx.estimated_arrival_at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}</strong></div>`:'',show('nearby_place')&&ctx.nearby_place?`<div class="context-item"><label>Current area</label><strong>${esc(ctx.nearby_place)}</strong></div>`:''].filter(Boolean);
+    const contextItems=[confidenceItem,...otherContextItems].filter(Boolean).join('');
+    const confidenceOnly=!!confidenceItem&&!otherContextItems.length;
+    const takeoverBanner=takeoverVisible()?`<div style="color:var(--blue);font-size:.78em;font-weight:800;letter-spacing:.12em;text-transform:uppercase;margin-bottom:.4em">${esc(takeoverResult.active.trigger.type.replaceAll('_',' '))} takeover</div>`:'';
+    const followedBadge=ac.followed?.matched?`<div style="color:var(--blue);font-size:.72em;font-weight:800;letter-spacing:.08em;text-transform:uppercase;margin-bottom:.4em">Following · ${esc(ac.followed.name)}</div>`:'';
+    return `<article class="card" data-cat="${esc(ac.display_category||'unknown')}">${takeoverBanner}${followedBadge}
+      ${show('identity')?`<div class="identity">${show('logo')?logo(ac):''}<div class="flight"><div class="callsign">${esc(name)}</div>${show('aircraft')?`<div class="aircraft">${esc(descriptor)}</div>`:''}</div></div>`:''}
+      ${(show('distance')||show('bearing'))?`<div class="distance">${show('distance')?`<strong>${distText}</strong>`:''}${show('bearing')?`<span>${brg==null?'Nearby':`${cardinal(brg)} · ${fmt(brg)}° bearing`}</span>`:''}</div>`:''}
+      ${show('route')?`<div class="route"><span class="airport">${esc(ac.origin||'???')}</span>${show('progress')?`<div class="route-line"><div class="route-fill" style="width:${progress}%"></div><span class="plane" style="left:${progress}%">✈</span></div>`:'<div></div>'}<span class="airport">${esc(ac.destination||'???')}</span></div>`:''}
+      ${contextItems?`<div class="flight-context${confidenceOnly?' confidence-only':''}">${contextItems}</div>`:''}
+      ${metrics?`<div class="metrics">${metrics}</div>`:''}
+    </article>`;
+  }
+  let station=null;
+  function displayPresentation(display,heroFallback=false){
+    if(!display)return normalize({...config,...(heroFallback?{layout:'hero',count:1}:{}),takeover:defaults.takeover});
+    return normalize({...config,count:display.count,rotate:display.page_rotate_seconds,presetRotate:display.preset_rotate_seconds,units:display.units,showPhoto:display.show_photo,showClock:display.show_clock,layout:display.layout,fields:[...display.fields],scale:display.scale,theme:display.theme,accent:display.accent,stability:{...display.stability},takeover:defaults.takeover});
+  }
+  function takeoverPresentation(){const id=activeDisplay?.takeover?.presentation_display_id,d=savedDisplays.find(x=>x.id===id);return displayPresentation(d,!d)}
+  function render() {
+    const baseConfig=config;if(takeoverVisible())config=takeoverPresentation();
+    try{
+    document.body.dataset.layout=config.layout;document.body.dataset.theme=scheduleState.theme||config.theme||'dark';document.documentElement.style.setProperty('--display-scale',config.scale||1);document.documentElement.style.setProperty('--blue',config.accent||'#4ea1ff');
+    $('updated').style.display=show('updated')?'':'none';
+    const size=pageSize(), cards=$('cards'), start=page*size, slice=visible.slice(start,start+size), pages=Math.max(1,Math.ceil(visible.length/size));
+    document.body.dataset.cardCount=String(slice.length);
+    if(!slice.length) {
+      cards.style.setProperty('--cols',1); cards.style.setProperty('--rows',1);
+      const awaiting=activePreset?.followed_mode==='only'&&followedStatus.length;
+      const reason=awaiting?'Awaiting local coverage':aircraft.length?'No aircraft match the current filters':'Waiting for aircraft in range';
+      const detail=awaiting?followedStatus.map(x=>esc(x.name)).join(' · '):(lastSuccess?'The display will update automatically.':'Connecting to the receiver…');
+      cards.innerHTML=`<section class="empty">${config.showClock?'<div class="big-clock" id="empty-clock">--:--</div>':''}<div><h2>${reason}</h2><p>${detail}</p></div></section>`;
+    } else {
+      const count=slice.length, cols=count===1?1:(count<=4?2:3), rows=Math.ceil(count/cols);
+      cards.style.setProperty('--cols',cols); cards.style.setProperty('--rows',rows); cards.innerHTML=slice.map(ac=>card(ac,station)).join('');
+    }
+    $('pager').innerHTML=pages>1?Array.from({length:pages},(_,i)=>`<i class="${i===page?'active':''}"></i>`).join(''):'';
+    updateClock();
+    }finally{config=baseConfig}
+  }
+  function reconcileTakeover(candidates){
+    const wasActive=!!takeoverResult.active, context=JSON.stringify([activeDisplay?.id||'',activePreset?.id||'']);
+    takeoverCandidates=candidates||[];const next=takeoverManager.reconcile(takeoverCandidates,activeDisplay?.takeover,context);
+    if(!wasActive&&next.active)interruptedPage=page;
+    if(wasActive&&!next.active)page=activeDisplay?.takeover?.resume_mode==='restart'?0:interruptedPage;
+    takeoverResult=next;
+    refreshSchedule(false);
+  }
+  function applyPayload(d,cached=false){
+    aircraft=d.aircraft||[];station=d.station||station;followedStatus=d.followed_status||[];
+    if(d.preset){activePreset=d.preset;applySavedPreset(d.preset,false)}
+    reconcileTakeover(cached?[]:(d.takeover_candidates||[]));
+    if(cached){
+      $('status-dot').className='dot stale';$('status-text').textContent='Cached display · reconnecting';
+      $('updated').textContent=`Cached ${new Date(cacheState.saved_at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit',second:'2-digit'})}`;
+    }else{
+      lastSuccess=Date.now();cacheState={restored:false,saved_at:0,truncated:false};
+      $('status-dot').className=`dot${d.stale?' stale':''}`;
+      $('updated').textContent=`Updated ${new Date(d.updated_at).toLocaleTimeString([], {hour:'numeric',minute:'2-digit',second:'2-digit'})}`;
+    }
+    filter();
+    if(!cached)$('status-text').textContent=d.stale?'Receiver feed is stale':takeoverVisible()?`${takeoverResult.active.trigger.type.replaceAll('_',' ')} takeover`: `${visible.length} aircraft on display`;
+    updateDiagnostics();
+  }
+  async function pollCycle() {
+    pollStatus='polling';updateDiagnostics();
+    try {
+      const endpoint=activePreset?`/api/adsb/wall?preset=${encodeURIComponent(activePreset.id)}${activeDisplay?`&display=${encodeURIComponent(activeDisplay.id)}`:''}`:'/api/adsb/above?n=20';
+      const r=await fetch(endpoint,{cache:'no-store'}); if(!r.ok) throw new Error(`HTTP ${r.status}`);
+      const d=await r.json();pollFailures=0;pollStatus='healthy';pollNextDelay=WallRecovery.HEALTHY_DELAY_MS;reloadAttempted=false;applyPayload(d);persistResponse(d);
+      if(scheduleState.rotate&&!takeoverVisible()&&activePreset&&presetIds.length>1&&!aircraft.length&&emptyPresetSkips<presetIds.length-1){emptyPresetSkips++;presetIndex=(presetIndex+1)%presetIds.length;applySavedPreset(savedPresets.find(p=>p.id===presetIds[presetIndex]));pollNextDelay=250;updateDiagnostics();return 250}
+      emptyPresetSkips=0;
+      setTimeout(updateDiagnostics,0);return pollNextDelay;
+    } catch(e) {
+      pollFailures++;pollStatus=navigator.onLine?'backing off':'browser offline';pollNextDelay=WallRecovery.nextDelay(pollFailures);
+      $('status-dot').className='dot offline';$('status-text').textContent=cacheState.restored?'Receiver unavailable · cached display':lastSuccess?'Receiver unavailable · last received data':'Receiver unavailable';$('updated').textContent=(lastSuccess||cacheState.restored)?'Reconnecting automatically':'Unable to load data';
+      maybeReload();setTimeout(updateDiagnostics,0);return pollNextDelay;
+    }
+  }
+  function scheduleRotation() {
+    clearInterval(rotateTimer); if(!config.rotate||!scheduleState.rotate||document.body.classList.contains('settings-open')) return;
+    rotateTimer=setInterval(()=>{if(takeoverVisible())return;const pages=Math.ceil(visible.length/pageSize()); if(pages>1){page=(page+1)%pages;render()} },config.rotate*1000);
+  }
+  function applySavedPreset(preset,renderNow=true){
+    if(!preset)return;activePreset=preset;config=activeDisplay?{...config,radius:0,minAlt:0,maxAlt:0,hideGround:false,requireRoute:false,categories:[...defaults.categories]}:{...config,count:preset.count,rotate:preset.rotate_seconds,units:preset.units,showPhoto:preset.show_photo,radius:0,minAlt:0,maxAlt:0,hideGround:false,requireRoute:false,categories:[...defaults.categories]};
+    $('preset-label').textContent=`${preset.name} · Live flight wall`;if(renderNow){page=0;filter();scheduleRotation();populateForm()}
+  }
+  function applyDisplayProfile(display,renderNow=true){
+    if(!display)return;activeDisplay=display;takeoverManager.reset();takeoverResult={state:'normal',active:null};config=normalize({...config,count:display.count,rotate:display.page_rotate_seconds,presetRotate:display.preset_rotate_seconds,units:display.units,showPhoto:display.show_photo,showClock:display.show_clock,layout:display.layout,fields:[...display.fields],scale:display.scale,theme:display.theme,accent:display.accent,stability:{...display.stability},takeover:display.takeover,schedule:display.schedule,night:display.night,visualProtection:display.visual_protection,recovery:display.recovery});refreshSchedule(false);scheduleProtection(true);
+    if(renderNow){presetIds=[...display.preset_ids];presetIndex=0;applySavedPreset(savedPresets.find(p=>p.id===presetIds[0]),false);page=0;filter();scheduleRotation();schedulePresetRotation();populateForm();requestPoll()}
+  }
+  function schedulePresetRotation(){
+    clearInterval(presetTimer);if(presetIds.length<2||!config.presetRotate||!scheduleState.rotate||document.body.classList.contains('settings-open'))return;
+    presetTimer=setInterval(()=>{if(takeoverVisible())return;emptyPresetSkips=0;presetIndex=(presetIndex+1)%presetIds.length;applySavedPreset(savedPresets.find(p=>p.id===presetIds[presetIndex]));requestPoll()},config.presetRotate*1000);
+  }
+  async function loadPresets(){
+    try{const r=await fetch('/api/wall/config',{cache:'no-store'});if(!r.ok)return;const d=await r.json();configVersion=d.version||'unknown';savedAreas=d.areas||[];savedPresets=d.presets||[];savedDisplays=d.displays||[];
+      const q=new URLSearchParams(location.search), requested=(q.get('presets')||q.get('preset')||'').split(',').map(x=>x.trim()).filter(Boolean);
+      serverDefaults=normalize({...defaults,...(d.defaults||{}),categories:[...(d.defaults?.categories||defaults.categories)]});
+      config={...serverDefaults,categories:[...serverDefaults.categories]};activeDisplay=savedDisplays.find(x=>x.id===q.get('display'))||null;if(activeDisplay)applyDisplayProfile(activeDisplay,false);
+      const chosen=requested.length?requested:(activeDisplay?.preset_ids||[]);presetIds=chosen.filter(id=>savedPresets.some(p=>p.id===id));if(presetIds.length)applySavedPreset(savedPresets.find(p=>p.id===presetIds[0]),false);config=applyQueryOverrides(config);
+      refreshSchedule(false);populateForm();schedulePresetRotation();
+    }catch{}
+  }
+  function updateClock() {
+    const now=new Date(), time=now.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+    $('header-clock').firstChild.nodeValue=time; $('header-date').textContent=now.toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'});
+    $('schedule-clock').textContent=time;
+    if($('empty-clock')) $('empty-clock').textContent=time;
+  }
+  let settingsReturnFocus=null;
+  function openSettings(event){
+    settingsReturnFocus=event?.currentTarget||document.activeElement;
+    populateForm();
+    const drawer=$('wall-settings-drawer');
+    drawer.inert=false;drawer.setAttribute('aria-hidden','false');$('wall-app').inert=true;
+    document.body.classList.add('settings-open');clearInterval(rotateTimer);clearInterval(presetTimer);refreshSchedule();scheduleProtection();
+    requestAnimationFrame(()=>$('close-settings').focus());
+  }
+  function closeSettings(){
+    const drawer=$('wall-settings-drawer');
+    document.body.classList.remove('settings-open');drawer.inert=true;drawer.setAttribute('aria-hidden','true');$('wall-app').inert=false;
+    refreshSchedule();scheduleRotation();schedulePresetRotation();scheduleProtection();
+    if(settingsReturnFocus?.isConnected)settingsReturnFocus.focus();
+  }
+  async function requestWakeLock(){try{if('wakeLock' in navigator)wakeLock=await navigator.wakeLock.request('screen')}catch{}}
+  $('settings').onclick=openSettings;$('schedule-settings').onclick=openSettings;$('close-settings').onclick=closeSettings;$('backdrop').onclick=closeSettings;
+  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&document.body.classList.contains('settings-open'))closeSettings()});
+  $('display-profile').onchange=savedSelectionChanged;$('preset').onchange=savedSelectionChanged;
+  $('save').onclick=()=>applyConfig(false); $('reset').onclick=()=>{config=applyQueryOverrides({...serverDefaults,categories:[...serverDefaults.categories]});populateForm()};
+  $('fullscreen').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){requestWakeLock();refreshSchedule();requestPoll()}});
+  addEventListener('online',()=>{pollStatus='online';requestPoll();updateDiagnostics()});
+  addEventListener('offline',()=>{pollStatus='browser offline';updateDiagnostics()});
+  addEventListener('resize',updateDiagnostics);
+  protectionMedia.addEventListener?.('change',()=>scheduleProtection());
+  $('cards').addEventListener('mouseenter',()=>clearInterval(rotateTimer)); $('cards').addEventListener('mouseleave',scheduleRotation);
+  pollScheduler=WallRecovery.createScheduler(pollCycle);
+  setInterval(updateClock,1000);setInterval(()=>refreshSchedule(),60000);populateForm();refreshSchedule(false);render();scheduleRotation();scheduleProtection(true);requestWakeLock();loadPresets().finally(()=>{restoreSession();requestPoll()});
+})();
+</script>
+</body>
+</html>

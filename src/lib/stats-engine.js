@@ -4,6 +4,7 @@ const {
 } = require('../db/stats');
 const { routeNearHome, haversineKm, getHome } = require('./geo');
 const { getSetting } = require('../db/settings');
+const stationTime = require('./station-time');
 // Read live from settings so the domestic/international split can be changed
 // at runtime without a restart.
 const homeCountry = () => String(getSetting('home_country_iso') || 'US').toUpperCase();
@@ -201,7 +202,7 @@ function processSnapshot(aircraftArray) {
 async function checkAndUpdateRecords(snapshot, aircraftArray) {
   const records = getRecords();
   const now     = Date.now();
-  const today   = new Date().toISOString().slice(0, 10);
+  const today   = stationTime.dateKey();
 
   function beat(key, newVal, text, callsign, detail) {
     if (newVal == null) return;
@@ -479,7 +480,7 @@ function aggregateDay(date) {
     let aircraft;
     try { aircraft = JSON.parse(snap.aircraft_json); } catch { continue; }
 
-    const hour = new Date(snap.captured_at).getUTCHours();
+    const hour = stationTime.hourAt(snap.captured_at);
     if (snap.aircraft_count > max_aircraft) max_aircraft = snap.aircraft_count;
     if (snap.aircraft_count > hour_max[hour]) hour_max[hour] = snap.aircraft_count;
 
@@ -666,7 +667,7 @@ async function backfillFromRRD() {
         if (!isFinite(v) || v <= 0) continue;
 
         const count = Math.round(v);
-        const date  = new Date(ts * 1000).toISOString().slice(0, 10);
+        const date  = stationTime.dateKey(ts * 1000);
         if (!byDate[date] || count > byDate[date]) byDate[date] = count;
       }
 

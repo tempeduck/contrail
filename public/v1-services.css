@@ -1,0 +1,313 @@
+/* V1 composition for radar-dash-owned feeder and service surfaces. */
+
+body.v1-page.feeder-overview,
+body.v1-page.feeder-detail {
+  background:
+    radial-gradient(circle at 48% -15%, rgba(35, 102, 148, .2), transparent 46rem),
+    #07131d;
+}
+
+body.feeder-overview main,
+body.feeder-detail main {
+  width: min(100%, 1280px);
+  max-width: 1280px;
+  gap: 16px;
+  padding: 24px 20px 56px;
+}
+
+body.feeder-overview #summary-bar {
+  min-height: 92px;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  background: linear-gradient(145deg, rgba(19,41,57,.98), rgba(10,27,40,.99));
+}
+
+body.feeder-overview #sum-total,
+body.feeder-overview .sum-group {
+  min-height: 92px;
+  display: grid;
+  align-content: center;
+  padding: 14px 24px;
+  border-right: 1px solid var(--v1-line);
+}
+
+body.feeder-overview #sum-total {
+  min-width: 210px;
+  color: var(--v1-text);
+  font-size: 17px;
+  font-weight: 650;
+}
+
+body.feeder-overview .sum-group {
+  min-width: 145px;
+  grid-template-columns: auto;
+  gap: 2px;
+}
+
+body.feeder-overview .sum-count {
+  font-family: "Arial Narrow", "Roboto Condensed", var(--font);
+  font-size: 28px;
+}
+
+body.feeder-overview .sum-label {
+  color: var(--v1-muted) !important;
+  font-size: 9px !important;
+}
+
+body.feeder-overview #receiver-section {
+  padding: 0;
+  overflow: hidden;
+}
+
+body.feeder-overview #receiver-section > .section-title {
+  min-height: 47px;
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--v1-line);
+}
+
+body.feeder-overview #receiver-grid {
+  gap: 0;
+}
+
+body.feeder-overview .receiver-card {
+  min-height: 150px;
+  padding: 16px;
+  background: transparent;
+  border: 0;
+  border-right: 1px solid var(--v1-line);
+  border-left: 3px solid var(--v1-line);
+  border-radius: 0;
+}
+
+body.feeder-overview #grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 1000px) {
+  body.feeder-overview #grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+body.feeder-overview .feeder-card {
+  min-height: 210px;
+  padding: 17px;
+  background: linear-gradient(145deg, rgba(19,41,57,.94), rgba(10,27,40,.97));
+  border-color: var(--v1-line);
+  border-radius: 10px;
+  box-shadow: 0 14px 32px rgba(0,0,0,.11);
+}
+
+body.feeder-overview .initials-circle {
+  border-radius: 8px;
+}
+
+body.feeder-overview .card-stats {
+  gap: 0;
+  padding: 5px 0;
+  border-top: 1px solid var(--v1-line);
+  border-bottom: 1px solid var(--v1-line);
+}
+
+body.feeder-overview .stat-line {
+  min-height: 29px;
+  align-items: center;
+}
+
+body.feeder-detail #hero {
+  min-height: 190px;
+  display: grid;
+  align-content: center;
+  padding: 32px;
+  background: linear-gradient(145deg, rgba(19,41,57,.98), rgba(10,27,40,.99));
+  border-radius: 11px;
+}
+
+body.feeder-detail #stat-grid {
+  gap: 0;
+  overflow: hidden;
+  background: rgba(18,32,44,.82);
+  border: 1px solid var(--v1-line);
+  border-radius: 11px;
+}
+
+body.feeder-detail .stat-card {
+  min-height: 104px;
+  background: transparent;
+  border: 0;
+  border-right: 1px solid var(--v1-line);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+body.feeder-detail .stat-value {
+  color: var(--v1-text);
+}
+
+body.feeder-detail .panel {
+  overflow: hidden;
+  border-radius: 11px;
+}
+
+body.feeder-detail .panel-header {
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  padding-inline: 16px;
+  border-bottom: 1px solid var(--v1-line);
+}
+
+body.service-directory .container {
+  max-width: 1320px;
+}
+
+body.service-directory header {
+  align-items: flex-end;
+}
+
+body.service-directory .section {
+  margin-bottom: 34px;
+}
+
+body.service-directory .section-title {
+  margin-bottom: 12px;
+  color: var(--v1-dim);
+  font-size: 11px;
+}
+
+body.service-directory .grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr));
+  gap: 12px;
+}
+
+body.service-directory .card {
+  min-height: 220px;
+  padding: 18px;
+  background: linear-gradient(145deg, rgba(19,41,57,.94), rgba(10,27,40,.97));
+  border-color: var(--v1-line);
+  border-radius: 10px;
+  backdrop-filter: none;
+}
+
+body.service-directory .card::before {
+  width: 3px;
+  background: var(--v1-blue);
+}
+
+body.service-directory .card:hover {
+  border-color: var(--v1-line-strong);
+  transform: translateY(-1px);
+}
+
+body.service-directory .card-icon {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: transparent;
+  font-size: 0;
+  border: 1px solid var(--v1-line-strong);
+  border-radius: 50%;
+}
+
+body.service-directory .card-icon::before {
+  width: 7px;
+  height: 7px;
+  content: "";
+  background: var(--v1-blue);
+  border-radius: 50%;
+  box-shadow: 0 0 0 4px rgba(75,156,255,.18);
+}
+
+body.service-directory .card-title {
+  color: var(--v1-text);
+  font-size: 15px;
+}
+
+body.service-directory .card-desc {
+  color: var(--v1-dim);
+  font-size: 11px;
+}
+
+body.service-directory .link-btn {
+  min-height: 38px;
+  padding: 8px 11px;
+  background: rgba(5,17,26,.38);
+  border-color: var(--v1-line);
+  border-radius: 7px;
+  font-family: var(--font);
+}
+
+body.service-directory .link-btn.external {
+  color: #84bdff;
+  background: rgba(75,156,255,.06);
+}
+
+body.service-directory .link-btn:focus-visible,
+body.feeder-overview .view-link:focus-visible,
+body.feeder-detail .ext-link:focus-visible {
+  outline: 2px solid #84bdff;
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  body.service-directory .link-btn,
+  body.feeder-overview .view-link,
+  body.feeder-detail .ext-link {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 760px) {
+  body.feeder-overview main,
+  body.feeder-detail main {
+    padding: 16px 13px 42px;
+  }
+
+  body.feeder-overview #summary-bar {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  body.feeder-overview #sum-total {
+    min-width: 0;
+    grid-column: 1 / -1;
+  }
+
+  body.feeder-overview #sum-total,
+  body.feeder-overview .sum-group {
+    min-width: 0;
+    min-height: 72px;
+    padding: 11px 14px;
+    border-bottom: 1px solid var(--v1-line);
+  }
+
+  body.feeder-overview #grid,
+  body.feeder-overview #receiver-grid {
+    grid-template-columns: 1fr;
+  }
+
+  body.feeder-overview .receiver-card {
+    border-right: 0;
+    border-bottom: 1px solid var(--v1-line);
+  }
+
+  body.feeder-detail #hero {
+    min-height: 160px;
+    padding: 24px 18px;
+  }
+
+  body.feeder-detail #stat-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  body.feeder-detail .stat-card {
+    border-bottom: 1px solid var(--v1-line);
+  }
+}

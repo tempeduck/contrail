@@ -3,6 +3,59 @@ const { getSetting } = require('../db/settings');
 const { resolveRegistration } = require('./registration-lookup');
 const { resolveRoute } = require('./route-lookup');
 
+const PROVIDERS = {
+  discord: { label: 'Discord', enabled: 'notify_discord_enabled', required: ['notify_discord_webhook'] },
+  telegram: { label: 'Telegram', enabled: 'notify_telegram_enabled', required: ['notify_telegram_bot_token', 'notify_telegram_chat_id'] },
+  ha: { label: 'Home Assistant', enabled: 'notify_ha_enabled', required: ['notify_ha_url', 'notify_ha_token', 'notify_ha_entity_id'] },
+  ntfy: { label: 'ntfy', enabled: 'notify_ntfy_enabled', required: ['notify_ntfy_url', 'notify_ntfy_topic'] },
+  pushover: { label: 'Pushover', enabled: 'notify_pushover_enabled', required: ['notify_pushover_user', 'notify_pushover_token'] },
+};
+
+function missingProviderSettings(provider, getter = getSetting) {
+  const def = PROVIDERS[provider];
+  if (!def) throw Object.assign(new Error('unknown notification provider'), { status: 404 });
+  return def.required.filter(key => !getter(key));
+}
+
+function getNotificationProviderStatus() {
+  return Object.fromEntries(Object.entries(PROVIDERS).map(([key, def]) => {
+    const missing = missingProviderSettings(key);
+    return [key, { label: def.label, enabled: !!getSetting(def.enabled), configured: missing.length === 0 }];
+  }));
+}
+
+function buildTestInfo() {
+  return {
+    isTest: true, hex: 'TEST01', flight: 'RADAR TEST', registration: 'TEST',
+    operator: 'radar-dash', type: 'Configuration test', category: 'other', tags: 'Test notification',
+    photoUrl: null, route: 'Test delivery', altitude: 'N/A', speed: 'N/A', squawk: 'N/A',
+    distance: 'N/A', latitude: null, longitude: null, link: null,
+  };
+}
+
+function notificationTitle(info) {
+  return info.isTest ? '✅ radar-dash test notification' : `🚨 Interesting Aircraft: ${info.flight} (${info.registration})`;
+}
+
+function homeAssistantStatusError(status) {
+  if (status === 401 || status === 403) {
+    return Object.assign(new Error('Home Assistant rejected the access token.'), { code: 'HA_AUTH', status: 502 });
+  }
+  return Object.assign(new Error(`Home Assistant API returned HTTP ${status}.`), { code: 'HA_HTTP', status: 502 });
+}
+
+async function preflightHomeAssistant() {
+  const base = String(getSetting('notify_ha_url') || '').replace(/\/$/, '');
+  const token = getSetting('notify_ha_token');
+  let response;
+  try { response = await fetchTimeout(`${base}/api/`, { headers: { Authorization: `Bearer ${token}` } }); }
+  catch (error) {
+    if (error.name === 'AbortError') throw Object.assign(new Error('Home Assistant connection timed out.'), { code: 'HA_TIMEOUT', status: 504 });
+    throw Object.assign(new Error('Home Assistant is unreachable.'), { code: 'HA_CONNECT', status: 502 });
+  }
+  if (!response.ok) throw homeAssistantStatusError(response.status);
+}
+
 // All notification requests get a hard timeout — a hung webhook endpoint must
 // never hold promises open indefinitely (project rule: every external fetch
 // carries an AbortController timeout).
@@ -95,7 +148,7 @@ async function sendDiscord(info) {
   if (!webhookUrl) return;
 
   const embed = {
-    title: `🚨 Interesting Aircraft: ${info.flight} (${info.registration})`,
+    title: notificationTitle(info),
     url: info.link || undefined,
     color: info.category === 'military' ? 0xd11a2a : 0x2f81f7,
     fields: [
@@ -136,7 +189,7 @@ async function sendTelegram(info) {
   const chatId = getSetting('notify_telegram_chat_id');
   if (!token || !chatId) return;
 
-  const text = `🚨 *Interesting Aircraft Spotted*
+  const text = `${info.isTest ? '✅ *radar-dash test notification*' : '🚨 *Interesting Aircraft Spotted*'}
 *Flight:* ${info.flight} (${info.registration})
 *Operator:* ${info.operator}
 *Type:* ${info.type}
@@ -290,7 +343,7 @@ Distance: ${info.distance} | Squawk: ${info.squawk}
 Tags: ${info.tags}`;
 
   const headers = {
-    'Title': `🚨 Interesting Aircraft: ${info.flight} (${info.registration})`,
+    'Title': notificationTitle(info),
     'Tags': info.category === 'military' ? 'airplane,red_circle' : 'airplane,blue_circle',
     'Priority': 'default',
   };
@@ -330,7 +383,7 @@ Tags: ${info.tags}`;
   const body = {
     token,
     user,
-    title: `🚨 Interesting Aircraft: ${info.flight} (${info.registration})`,
+    title: notificationTitle(info),
     message,
   };
 
@@ -350,4 +403,20 @@ Tags: ${info.tags}`;
   }
 }
 
-module.exports = { triggerNotification };
+async function sendTestNotification(provider) {
+  const def = PROVIDERS[provider];
+  if (!def) throw Object.assign(new Error('unknown notification provider'), { status: 404 });
+  if (!getSetting(def.enabled)) throw Object.assign(new Error('provider is disabled'), { status: 409 });
+  const missing = missingProviderSettings(provider);
+  if (missing.length) throw Object.assign(new Error('provider configuration is incomplete'), { status: 409 });
+  const info = buildTestInfo();
+  const senders = { discord: sendDiscord, telegram: sendTelegram, ha: sendHomeAssistant, ntfy: sendNtfy, pushover: sendPushover };
+  if (provider === 'ha') await preflightHomeAssistant();
+  await senders[provider](info);
+  return { provider, label: def.label };
+}
+
+module.exports = {
+  triggerNotification, sendTestNotification, getNotificationProviderStatus,
+  missingProviderSettings, buildTestInfo, homeAssistantStatusError, PROVIDERS,
+};

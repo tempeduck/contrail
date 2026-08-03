@@ -1,0 +1,50 @@
+{
+  "version": 5,
+  "areas": [
+    {
+      "id": "receiver",
+      "name": "Receiver area",
+      "type": "receiver",
+      "radius_nm": 25,
+      "enabled": true
+    },
+    {
+      "id": "arrival-corridor",
+      "name": "Arrival corridor",
+      "type": "polygon",
+      "points": [
+        { "lat": 41.7, "lon": -88.3 },
+        { "lat": 41.9, "lon": -88.1 },
+        { "lat": 41.8, "lon": -87.9 },
+        { "lat": 41.6, "lon": -88.1 }
+      ],
+      "enabled": true
+    }
+  ],
+  "presets": [
+    {
+      "id": "overhead",
+      "name": "Overhead",
+      "area_id": "receiver",
+      "enabled": true
+    },
+    {
+      "id": "arrivals",
+      "name": "Arrivals",
+      "area_id": "arrival-corridor",
+      "count": 2,
+      "rotate_seconds": 5,
+      "enabled": true
+    }
+  ],
+  "displays": [
+    {
+      "id": "kitchen-wall",
+      "name": "Kitchen Wall",
+      "preset_ids": ["arrivals"],
+      "count": 5,
+      "page_rotate_seconds": 15,
+      "enabled": true
+    }
+  ]
+}

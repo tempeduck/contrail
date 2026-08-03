@@ -1,0 +1,17 @@
+{
+  "version": 5,
+  "areas": [
+    { "id": "receiver", "name": "Receiver", "type": "receiver", "radius_nm": 25, "enabled": true }
+  ],
+  "presets": [
+    { "id": "overhead", "name": "Overhead", "area_id": "receiver", "enabled": true }
+  ],
+  "displays": [
+    { "id": "active-day", "name": "Active day", "preset_ids": ["overhead"], "schedule": { "enabled": false }, "night": { "enabled": false } },
+    { "id": "active-night", "name": "Active night", "preset_ids": ["overhead"], "schedule": { "enabled": false }, "night": { "enabled": true, "start": "00:00", "end": "23:59", "theme": "midnight", "brightness_percent": 55 } },
+    { "id": "inactive-normal", "name": "Inactive normal", "preset_ids": ["overhead"], "schedule": { "enabled": true, "windows": [], "outside_mode": "normal" } },
+    { "id": "inactive-dim", "name": "Inactive dim", "preset_ids": ["overhead"], "schedule": { "enabled": true, "windows": [], "outside_mode": "dim", "outside_brightness_percent": 25 } },
+    { "id": "inactive-clock", "name": "Inactive clock", "preset_ids": ["overhead"], "schedule": { "enabled": true, "windows": [], "outside_mode": "clock" } },
+    { "id": "inactive-blank", "name": "Inactive blank", "preset_ids": ["overhead"], "schedule": { "enabled": true, "windows": [], "outside_mode": "blank" } }
+  ]
+}

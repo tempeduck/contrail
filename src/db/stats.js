@@ -1,6 +1,7 @@
 const Database = require('better-sqlite3');
 const path = require('path');
 const fs = require('fs');
+const stationTime = require('../lib/station-time');
 
 const DB_PATH = path.join(__dirname, '../../data/stats.db');
 fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
@@ -87,13 +88,12 @@ function getRecentSnapshots(hours) {
 }
 
 function getSnapshotsByDate(dateStr) {
-  const dayStart = new Date(dateStr + 'T00:00:00Z').getTime();
-  const dayEnd   = dayStart + 86400000;
+  const { start: dayStart, end: dayEnd } = stationTime.dayBounds(dateStr);
   return db.prepare('SELECT * FROM aircraft_snapshots WHERE captured_at >= ? AND captured_at < ? ORDER BY captured_at ASC').all(dayStart, dayEnd);
 }
 
 function getTodaySnapshots() {
-  const dayStart = new Date(new Date().toISOString().slice(0, 10) + 'T00:00:00Z').getTime();
+  const dayStart = stationTime.startOfDay(stationTime.dateKey());
   return db.prepare('SELECT aircraft_json, captured_at FROM aircraft_snapshots WHERE captured_at >= ? ORDER BY captured_at ASC').all(dayStart);
 }
 
@@ -190,14 +190,23 @@ function getMonthlyStats(months) {
     SELECT
       strftime('%Y-%m', date)        AS month,
       MAX(max_aircraft)              AS max_aircraft,
-      SUM(COALESCE(total_seen,0))    AS total_seen,
-      SUM(COALESCE(commercial_count,0)) AS commercial_count,
-      SUM(COALESCE(ga_count,0))      AS ga_count,
-      SUM(COALESCE(military_count,0)) AS military_count,
-      MAX(COALESCE(max_altitude,0))  AS max_altitude,
-      MAX(COALESCE(max_speed,0))     AS max_speed,
+      SUM(total_seen)                AS total_seen,
+      SUM(total_seen)                AS aircraft_days,
+      ROUND(AVG(commercial_count),1) AS commercial_count,
+      ROUND(AVG(ga_count),1)         AS ga_count,
+      ROUND(AVG(military_count),1)   AS military_count,
+      MAX(max_altitude)              AS max_altitude,
+      MAX(max_speed)                 AS max_speed,
       COUNT(*)                       AS days_tracked,
-      MIN(source)                    AS source
+      COUNT(total_seen)              AS rich_days,
+      SUM(CASE WHEN source = 'live' THEN 1 ELSE 0 END) AS live_days,
+      SUM(CASE WHEN source = 'rrd_backfill' THEN 1 ELSE 0 END) AS backfill_days,
+      CASE
+        WHEN COUNT(DISTINCT source) > 1 THEN 'mixed'
+        WHEN MIN(source) = 'live' THEN 'live'
+        WHEN MIN(source) = 'rrd_backfill' THEN 'backfill'
+        ELSE 'unknown'
+      END                            AS source
     FROM daily_stats
     GROUP BY month
     ORDER BY month DESC
@@ -210,13 +219,23 @@ function getYearlyStats() {
     SELECT
       strftime('%Y', date)           AS year,
       MAX(max_aircraft)              AS max_aircraft,
-      SUM(COALESCE(total_seen,0))    AS total_seen,
-      SUM(COALESCE(commercial_count,0)) AS commercial_count,
-      SUM(COALESCE(ga_count,0))      AS ga_count,
-      SUM(COALESCE(military_count,0)) AS military_count,
-      MAX(COALESCE(max_altitude,0))  AS max_altitude,
-      MAX(COALESCE(max_speed,0))     AS max_speed,
-      COUNT(*)                       AS days_tracked
+      SUM(total_seen)                AS total_seen,
+      SUM(total_seen)                AS aircraft_days,
+      ROUND(AVG(commercial_count),1) AS commercial_count,
+      ROUND(AVG(ga_count),1)         AS ga_count,
+      ROUND(AVG(military_count),1)   AS military_count,
+      MAX(max_altitude)              AS max_altitude,
+      MAX(max_speed)                 AS max_speed,
+      COUNT(*)                       AS days_tracked,
+      COUNT(total_seen)              AS rich_days,
+      SUM(CASE WHEN source = 'live' THEN 1 ELSE 0 END) AS live_days,
+      SUM(CASE WHEN source = 'rrd_backfill' THEN 1 ELSE 0 END) AS backfill_days,
+      CASE
+        WHEN COUNT(DISTINCT source) > 1 THEN 'mixed'
+        WHEN MIN(source) = 'live' THEN 'live'
+        WHEN MIN(source) = 'rrd_backfill' THEN 'backfill'
+        ELSE 'unknown'
+      END                            AS source
     FROM daily_stats
     GROUP BY year
     ORDER BY year DESC
@@ -235,7 +254,7 @@ function updateRecord(key, valueNum, valueText, callsign, detail, timestamp) {
       achieved_at   = excluded.achieved_at,
       achieved_date = excluded.achieved_date
   `).run(key, valueNum, valueText, callsign, detail, timestamp,
-    new Date(timestamp).toISOString().slice(0, 10));
+    stationTime.dateKey(timestamp));
 }
 
 function getRecords() {

@@ -27,9 +27,197 @@ npm start                  # serves on http://localhost:3010
 
 Open `http://localhost:3010`.
 
+## Flight Wall display
+
+Open `/wall` for a full-screen, across-the-room view of nearby aircraft. It uses
+the same local receiver and route cache as the main dashboard—no additional API
+or subscription is required.
+
+The wall view displays up to five aircraft per page and can automatically rotate
+through additional flights. Its settings drawer is the entry point for all Wall
+configuration: it selects saved display profiles and aircraft presets, identifies
+each preset's circle or polygon area, and links directly to the authenticated
+area/preset/profile editor and shared Wall defaults. The drawer also provides
+temporary controls for distance and altitude filters, aircraft-category filters,
+route/ground filters, US or metric units, optional photos, fullscreen mode, and
+rotation timing. Applied display/preset selections are preserved in the Wall URL.
+
+Dedicated displays can override saved preferences with URL parameters:
+
+```text
+/wall?count=3&radius=20&minAlt=1000&maxAlt=30000&rotate=10&units=us
+```
+
+Supported parameters are `count` (1–5), `radius` (nautical miles), `minAlt` and
+`maxAlt` (feet), `rotate` (`0`, `5`, `10`, or `15` seconds), and `units` (`us` or
+`metric`). The display shows a clock while no aircraft match and reports stale or
+unavailable receiver data without discarding its last successfully received view.
+
+### Saved areas, aircraft presets, and display profiles
+
+Open `/admin/settings#areas` through the normal admin authentication to create
+receiver-centered circles, custom circles, and polygons. The unified settings
+page also contains Dashboard, Flight Wall, Notifications, Watchlist, Feeders,
+and System sections. The legacy `/admin/wall` URL redirects to the Areas section.
+Each named aircraft preset selects flights using an area, altitude,
+aircraft-category, route, ground, and arrival/departure airport rules. Display
+profiles independently control how those selected flights are presented, so one
+aircraft preset can be reused on screens with different shapes and densities.
+This editor is linked directly from the `/wall` settings drawer.
+Presets can additionally filter by speed, airline/callsign prefix, callsign
+pattern, registration, ICAO aircraft type, squawk, emergency state, and
+watchlist category/tag, and followed-flight state. Ranking policies include
+nearest, altitude, speed, arrival/departure, watchlist, followed-first, priority
+category, route completeness, and custom weighted scoring.
+
+Run one saved preset with:
+
+```text
+/wall?preset=ord-arrivals
+```
+
+Rotate between presets every 30 seconds—with empty presets skipped—by supplying a
+comma-separated list:
+
+```text
+/wall?presets=ord-arrivals,military,overhead
+```
+
+Open a saved display profile with:
+
+```text
+/wall?display=living-room
+```
+
+A display profile assigns one or more aircraft presets and controls the Default,
+Technical, Compact, Hero, Arrivals, or Text-only layout; one-to-five-card count;
+visible fields; type scale; dark, midnight, or high-contrast theme; accent color;
+units; photos; empty-state clock; page rotation; and preset rotation. Explicit
+`preset` or `presets` query parameters replace the profile's preset assignment,
+and existing presentation query parameters such as `count` and `rotate` continue
+to override it. Layouts use viewport and card-container sizing rather than device
+names, covering phone portrait through ultrawide and 4K screens.
+
+Display profiles also control card stability. A minimum slot time prevents small
+ranking changes from constantly reshuffling cards, a score threshold permits a
+substantially higher-priority aircraft to appear immediately, and an optional
+maximum slot time can force turnover. Stability state is local to each open Wall
+browser and resets when its display, preset, or filters change.
+
+### Display schedules and night presentation
+
+Each display profile can use weekly active-hour windows in an IANA timezone,
+including overnight windows such as Friday 22:00–02:00. Outside active hours the
+Wall can remain normal, dim to a configured brightness, show a clock-only view,
+or render a true-black blank screen. An independent night window can select a
+dark, midnight, or high-contrast theme and reduce presentation brightness even
+while the display remains active.
+
+Clock and blank modes continue polling so the display resumes immediately.
+Page and preset rotations pause without losing their position. Priority
+takeovers remain suppressed outside active hours unless that display explicitly
+allows them; an allowed takeover temporarily wakes the presentation and then
+returns it to the scheduled inactive state. Settings remain reachable from
+clock and blank modes and open at normal brightness. Add `schedule=off` to a
+Wall URL for a temporary troubleshooting bypass without changing saved settings.
+
+### Visual protection and local flight context
+
+Display profiles can opt into two screen-protection behaviors: a deterministic
+nine-position pixel shift and periodic safe card-alignment/spacing changes. The
+configured maximum shift is reserved inside the viewport, so movement does not
+introduce overflow. Both behaviors pause in blank mode and while settings are
+open. A browser `prefers-reduced-motion` preference always disables movement.
+Visual protection does not change aircraft selection, fields, ranking, or card
+stability and remains disabled for migrated displays until explicitly enabled.
+
+Three optional display fields add locally derived context:
+
+- **Route relationship** reports arriving, departing, or passing relative to a
+  preset's configured airport anchors. It is not an operational flight phase.
+- **Approx. remaining** and **Approx. arrival** use the current destination
+  distance and current ground speed. They are omitted below 60 knots or when
+  the required route/position data is unavailable; they are never scheduled or
+  official flight times.
+- **Current area** shows a nearby populated place only when one is within 40 km.
+
+Nearest-place lookup uses the bundled GeoNames `cities15000` index under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). No aircraft position
+is sent to a geocoding service. Full source, license, and warranty attribution is
+recorded in `src/data/WALL_PLACES_ATTRIBUTION.md`. To rebuild the index from an
+approved GeoNames export:
+
+```bash
+node scripts/build-wall-places.js cities15000.txt admin1CodesASCII.txt
+```
+
+### Reconnect, session recovery, and diagnostics
+
+The Wall uses one single-flight poll scheduler. Healthy requests run every 12
+seconds; consecutive failures retry after 2, 4, 8, 15, 30, and 60 seconds, with
+60 seconds as the ceiling. Returning to a visible tab or bringing the browser
+online requests one immediate poll without starting a duplicate request.
+
+Display profiles can keep a sanitized last-known response in `sessionStorage`.
+It is restored only for the same display and preset, only within ten minutes,
+and is clearly marked cached until live data returns. The envelope is limited to
+512 KiB and excludes coordinates, private area geometry, match rules, watchlist
+tags, credentials, internal addresses, and stale takeover candidates.
+
+Automatic reload is disabled by default. When enabled, it waits for the saved
+consecutive-failure threshold, requires the browser to be online, and allows at
+most two attempts in 30 minutes per browser session. After that, the Wall stays
+on its last-known display and continues bounded reconnect attempts.
+
+Add `debug=1` to a Wall URL for a redacted diagnostic overlay. It reports the
+display/preset IDs, presentation state, poll/backoff state, cache age, takeover
+state, viewport/layout information, reduced-motion status, and app/configuration
+versions. It never reports aircraft coordinates, credentials, private filters,
+internal endpoints, or area geometry.
+
+On constrained screens, three-to-five-card pages automatically reduce secondary
+context, and four-to-five-card pages use an identity-and-distance summary. This
+keeps every aircraft recognizable without changing the saved card count; fuller
+details remain available on less dense pages and larger displays.
+
+### Followed flights and priority takeovers
+
+The Areas & Presets editor can save up to five flight identifiers matched by
+callsign/flight number, registration, or six-character ICAO hex. Callsign rules
+may use `*` and `?` patterns. Following is local-receiver only: an absent flight
+is shown as **Awaiting local coverage**, without implying global status or an
+ETA. Presets can show only followed aircraft, exclude them, rank them first, or
+use followed state in weighted ranking.
+
+Each display profile can optionally interrupt normal page and preset rotation
+for a followed aircraft, watchlist match, emergency squawk, nearby/low aircraft,
+or military/government/police category. Rules have independent priority,
+duration, and cooldown settings. The display can resume its interrupted page or
+restart the current preset afterward, and may borrow another display profile's
+presentation for the temporary view. Takeover rules are disabled by default,
+run independently in each open Wall browser, and never send notifications.
+
+Area, preset, followed-flight, and display-profile configuration is stored atomically in
+`data/wall-settings.json` (gitignored). Public APIs expose only the preset
+metadata required by the Wall client; followed match values, detailed watchlist
+filters, circle centers, and polygon coordinates remain server-side. All
+aircraft data continues to come from the local receiver and existing enrichment
+caches.
+
+Dashboard Above Me and the Wall's non-preset mode share the distance, altitude,
+category, ground-aircraft, and route defaults configured under Dashboard. Wall
+layout, rotation, units, photos, and empty-state clock remain Wall-specific.
+
+The Notifications section gives Discord, Telegram, Home Assistant, ntfy, and
+Pushover separate configuration cards with a colocated **Send test** action after
+each provider is enabled and its required configuration is saved. Tests use a
+synthetic payload and do not depend on the normal aircraft category, altitude, or
+distance filters. Home Assistant tests preflight API authentication so rejected
+tokens, connection failures, and timeouts receive actionable status messages.
+
 ## Running in Docker
 
-You can run `radar-dash` easily using the official prebuilt Docker image `tempeduck/radar-dash:latest`.
+You can run `radar-dash` using the versioned Docker image `tempeduck/radar-dash:1.11.0`.
 
 ### 1. Set up the compose file
 Copy the example compose file:
@@ -122,6 +310,7 @@ All configuration is via environment variables, loaded from a project-local `.en
 | Variable | Purpose |
 |----------|---------|
 | `ADSB_HOST` / `ADSB_PORT` | Your tar1090/readsb receiver (default `127.0.0.1:8080`) |
+| `ADSB_UAT_PORT` | Optional SkyAware 978 web port (default `8088`) |
 | `ADSB_STATION_LAT/LON/ALT_FT` | Antenna location, for overhead/distance math |
 | `RADAR_DASH_PORT` | HTTP port (default `3010`) |
 | `BRAND_NAME` / `BRAND_DOMAIN` | Header branding (purely cosmetic) |
@@ -134,6 +323,10 @@ The Feeders page (`/feeder/`) shows which aggregators (FR24, PiAware, ADSBexchan
 PlaneFinder, …) are installed and healthy. The feeder list lives in one catalog
 (`src/data/feeders.json`); `installed`/health are **detected at runtime, with no
 per-feeder configuration**. The dashboard only reads state — it never edits your stack.
+
+Local RF inputs appear separately as **Receiver Sources**. A PiAware/dump978 setup
+adds 1090 MHz Mode S/ADS-B and 978 MHz UAT health, current UAT counts, and a
+relative `/uat978/` map link without presenting dump978 as an outbound provider.
 
 Detection is fully automatic:
 

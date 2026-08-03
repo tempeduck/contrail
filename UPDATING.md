@@ -19,7 +19,7 @@ That's it — `./data` is reattached automatically, so your history and settings
 ## Plain `docker run`
 
 ```bash
-docker pull tempeduck/radar-dash:latest
+docker pull tempeduck/radar-dash:1.11.0
 
 docker stop radar-dash && docker rm radar-dash
 
@@ -28,7 +28,7 @@ docker run -d --name radar-dash \
   -v "$(pwd)/data:/app/data" \
   --env-file .env \
   --restart unless-stopped \
-  tempeduck/radar-dash:latest
+  tempeduck/radar-dash:1.11.0
 ```
 
 ## Verifying the update

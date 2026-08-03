@@ -1,12 +1,13 @@
 {
   "name": "radar-dash",
-  "version": "1.10.0",
+  "version": "1.11.0",
   "description": "Self-hosted ADS-B flight tracking dashboard for tar1090/readsb receivers",
   "license": "MIT",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "node --watch server.js"
+    "dev": "node --watch server.js",
+    "test": "node --test test/*.test.js"
   },
   "type": "commonjs",
   "dependencies": {

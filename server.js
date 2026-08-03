@@ -15,8 +15,9 @@ const { resolveRoute, resolveRoutesBatch, resolveHistoricalRoute, openSkyFlight,
 const { resolveRegistration } = require('./src/lib/registration-lookup');
 const { getInteresting, recordSighting, getRecentSightings, getWatchlistLeaderboard, interestingCount, pruneSightings, getWatchlist, deleteWatchlist, upsertWatchlist, upsertManyInteresting } = require('./src/db/interesting');
 const { loadPlaneAlertDb } = require('./src/lib/plane-alert');
-const { triggerNotification } = require('./src/lib/notifications');
+const { triggerNotification, sendTestNotification, getNotificationProviderStatus } = require('./src/lib/notifications');
 const fetch = require('node-fetch');
+const stationTime = require('./src/lib/station-time');
 
 // ── Stats modules ────────────────────────────────────────────────
 const {
@@ -33,10 +34,22 @@ const {
 } = require('./src/lib/stats-engine');
 const { getCachedRoute, upsertCachedRoute, getCachedRegistration, getCachedOpenSky } = require('./src/db/routes');
 const { routeNearHome, routeOnPath, haversineKm } = require('./src/lib/geo');
+const { assessLiveRoute, RouteRejectionRegistry } = require('./src/lib/route-quality');
+const { publicRouteConfidence } = require('./src/lib/route-confidence');
 const { getSetting, getAllSettings, getRedactedSettings, getSchema, updateSettings } = require('./src/db/settings');
 const { resolveTrack, getTrackStats, decimate: _decimatePts } = require('./src/lib/track-lookup');
 const { getUpdateStatus, refresh: refreshUpdateCheck } = require('./src/lib/update-check');
 const { upsertLeg, touchLeg, getLegMeta, pruneLegs, legCount, allPoints, allLegs } = require('./src/db/pathheat');
+const wallSettings = require('./src/lib/wall-settings');
+const { rankAircraft, matchFollowed, selectionKey } = require('./src/lib/wall-selection');
+const { candidates: wallTakeoverCandidates } = require('./src/lib/wall-takeover');
+const { pointInArea } = require('./src/lib/wall-geometry');
+const { aircraftContext } = require('./src/lib/wall-context');
+const {
+  aggregateHistoryRows,
+  compareHistoryPeriods,
+  coverageForRows,
+} = require('./src/lib/history-analytics');
 
 // ── Snapshot route enrichment ────────────────────────────────────
 // Resolve origin/destination for every aircraft in a snapshot from the local
@@ -96,12 +109,12 @@ async function enrichSnapshotRoutes(aircraft) {
     );
     for (const ac of need) {
       const cs  = (ac.flight || '').trim().toUpperCase();
-      const rec = batch.get(cs);
+      const rec = batch.routes.get(cs);
       if (rec) {
-        upsertCachedRoute({ callsign: cs, aircraft_type: null, ...rec });
+        upsertCachedRoute({ callsign: cs, aircraft_type: null, ...rec, source: 'routeset' });
         const r = applyCached(ac, rec);
         if (r === 'far') farCandidates.push({ ac, row: rec });
-      } else if (!ac.origin) {
+      } else if (batch.authoritative && batch.confirmedUnknown.has(cs) && !ac.origin) {
         upsertCachedRoute({ callsign: cs, origin: null, destination: null, airline_name: null, aircraft_type: null });
       }
     }
@@ -116,7 +129,7 @@ async function enrichSnapshotRoutes(aircraft) {
 const FAR_VERIFY_BUDGET = parseInt(process.env.FAR_VERIFY_BUDGET || '4', 10);
 async function verifyFarRoutes(farCandidates, attach) {
   if (!farCandidates.length) return;
-  const dateKey = new Date().toISOString().slice(0, 10);
+  const dateKey = stationTime.dateKey();
   const confirm = ({ ac, row }, actual) => {
     if (actual?.origin && actual.origin.toUpperCase() === (row.origin || '').toUpperCase()) {
       attach(ac, row); ac.route_v = 3; // verified diversion
@@ -298,7 +311,11 @@ app.get('/api/adsb/route/:callsign', async (req, res) => {
   try {
     const result = await resolveRoute(callsign);
     if (!result) return res.status(404).json({ callsign, error: 'not found' });
-    res.json({ callsign, ...result });
+    res.json({
+      callsign,
+      ...result,
+      ...publicRouteConfidence(result.source, 'unverified'),
+    });
   } catch (e) {
     res.status(500).json({ callsign, error: e.message });
   }
@@ -340,7 +357,12 @@ app.post('/api/adsb/route/:callsign/refresh', async (req, res) => {
     // Clear the aboveCache to force a fresh data load on the next client poll
     _aboveCache = null;
 
-    res.json({ success: true, route });
+    res.json({
+      success: true,
+      route: route
+        ? { ...route, ...publicRouteConfidence(route.source, 'unverified') }
+        : null,
+    });
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
@@ -383,18 +405,23 @@ let _aboveCache = null, _aboveCacheTs = 0;
 // retry-after window replaces the old ever-growing Sets, which both leaked
 // memory over weeks of uptime and remembered a failed refresh forever (a
 // callsign whose lookup failed once could never resolve again until restart).
-const _routeRefreshes = new Map();               // callsign → { ts, active }
+const _routeRefreshes = new Map();               // callsign+hex → { ts, active }
 const ROUTE_REFRESH_RETRY_MS = 6 * 3600_000;     // retry a miss after 6h
 const ROUTE_REFRESH_MAX_ENTRIES = 5000;          // FIFO-evict beyond this
+const _routeRejections = new RouteRejectionRegistry({
+  ttlMs: ROUTE_REFRESH_RETRY_MS,
+  maxEntries: ROUTE_REFRESH_MAX_ENTRIES,
+});
 
 function triggerBackgroundRouteRefresh(callsign, hex) {
   const now = Date.now();
-  const rec = _routeRefreshes.get(callsign);
-  if (rec && (rec.active || now - rec.ts < ROUTE_REFRESH_RETRY_MS)) return;
+  const refreshKey = `${callsign}|${String(hex || '').toLowerCase()}`;
+  const rec = _routeRefreshes.get(refreshKey);
+  if (rec && (rec.active || now - rec.ts < ROUTE_REFRESH_RETRY_MS)) return false;
   if (_routeRefreshes.size >= ROUTE_REFRESH_MAX_ENTRIES) {
     _routeRefreshes.delete(_routeRefreshes.keys().next().value);
   }
-  _routeRefreshes.set(callsign, { ts: now, active: true });
+  _routeRefreshes.set(refreshKey, { ts: now, active: true });
 
   (async () => {
     try {
@@ -424,15 +451,46 @@ function triggerBackgroundRouteRefresh(callsign, hex) {
     } catch (err) {
       console.error(`[route] Background auto-refresh failed for ${callsign}:`, err.message);
     } finally {
-      const r = _routeRefreshes.get(callsign);
+      const r = _routeRefreshes.get(refreshKey);
       if (r) r.active = false;
     }
   })();
+  return true;
+}
+
+function liveRouteForAircraft(ac) {
+  const callsign = (ac.flight || '').trim().toUpperCase();
+  if (!callsign) return null;
+  const route = getCachedRoute(callsign);
+  if (!route?.origin) {
+    triggerBackgroundRouteRefresh(callsign, ac.hex);
+    return null;
+  }
+
+  const assessment = assessLiveRoute(route, ac, getSetting('route_max_detour_km'));
+  if (assessment.status !== 'rejected') {
+    return {
+      ...assessment.route,
+      ...publicRouteConfidence(route.route_source, assessment.status),
+    };
+  }
+
+  const isNewRejection = _routeRejections.reject(callsign, ac.hex, route);
+  if (isNewRejection) {
+    const started = triggerBackgroundRouteRefresh(callsign, ac.hex);
+    const action = started ? 'refreshing' : 'refresh deferred';
+    console.log(
+      `[route] Rejected ${route.origin}-${route.destination} for ${callsign}`
+      + ` (${String(ac.hex || '').toLowerCase()}, detour: ${Math.round(assessment.detourKm)}km`
+      + ` > ${getSetting('route_max_detour_km')}km); ${action}.`
+    );
+  }
+  return null;
 }
 
 app.get('/api/adsb/above', async (req, res) => {
   try {
-    const n = Math.min(parseInt(req.query.n) || getSetting('above_count'), 20);
+    const n = Math.max(1, Math.min(parseInt(req.query.n) || getSetting('above_count'), 20));
     const radiusNm = getSetting('above_radius_nm');
     const now = Date.now();
     if (_aboveCache && now - _aboveCacheTs < 8_000 && _aboveCache._n >= n) {
@@ -460,28 +518,21 @@ app.get('/api/adsb/above', async (req, res) => {
 
     const out = nearest.map(ac => {
       const cs   = (ac.flight || '').trim().toUpperCase();
-      let route = cs ? getCachedRoute(cs) : null;
+      const route = liveRouteForAircraft(ac);
       const reg   = /^[0-9a-f]{6}$/i.test(ac.hex || '') ? getCachedRegistration(ac.hex) : null;
+      const interesting = /^[0-9a-f]{6}$/i.test(ac.hex || '') ? getInteresting(ac.hex) : null;
 
-      // Auto-resolve missing or null-cached routes in the background (the
-      // trigger itself de-dupes per callsign and retries after 6h).
-      if (cs && (!route || !route.origin)) {
-        triggerBackgroundRouteRefresh(cs, ac.hex);
-      }
-
-      // Detour check: if the plane is active, verify the cached route is plausible
-      if (route && route.origin && route.origin_lat != null && route.dest_lat != null && ac.lat != null && ac.lon != null) {
-        const flown = _kmBetween(route.origin_lat, route.origin_lon, ac.lat, ac.lon);
-        const remaining = _kmBetween(ac.lat, ac.lon, route.dest_lat, route.dest_lon);
-        const total = route.route_km || (flown + remaining);
-        const detour = (flown + remaining) - total;
-        const maxDetour = getSetting('route_max_detour_km') || 450;
-
-        if (detour > maxDetour) {
-          console.log(`[route] Cached route ${route.origin}-${route.destination} for ${cs} is implausible (detour: ${Math.round(detour)}km > ${maxDetour}km). Discarding and refreshing.`);
-          route = null;
-          triggerBackgroundRouteRefresh(cs, ac.hex);
-        }
+      // The receiver's emitter category is useful for rotorcraft, while the
+      // watchlist and callsign shape provide practical wall-display buckets.
+      let displayCategory = 'unknown';
+      if (interesting && ['military', 'government', 'police'].includes(interesting.category)) {
+        displayCategory = interesting.category;
+      } else if (String(ac.category || '').toUpperCase() === 'A7') {
+        displayCategory = 'helicopter';
+      } else if (/^[A-Z]{3}\d/.test(cs)) {
+        displayCategory = 'commercial';
+      } else if (cs || reg?.registration) {
+        displayCategory = 'ga';
       }
 
       let progress = null, dest_dist_km = null;
@@ -499,6 +550,11 @@ app.get('/api/adsb/above', async (req, res) => {
         alt_baro: ac.alt_baro ?? ac.ft_baro ?? null,
         gs:       ac.gs ?? null,
         track:    ac.track ?? null,
+        vert_rate: ac.baro_rate ?? ac.geom_rate ?? null,
+        on_ground: ac.alt_baro === 'ground' || ac.airground === 'GND',
+        category:  ac.category || null,
+        display_category: displayCategory,
+        squawk:    ac.squawk || null,
         lat:      ac.lat,
         lon:      ac.lon,
         registration: reg?.registration || null,
@@ -512,18 +568,128 @@ app.get('/api/adsb/above', async (req, res) => {
         destination_name:    route?.destination_name || null,
         origin_country:      route?.origin_country || null,
         destination_country: route?.destination_country || null,
+        airline_name:        route?.airline_name || null,
         route_km:            route?.route_km || null,
+        route_basis:         route?.route_basis || null,
+        route_confidence:    route?.route_confidence || null,
         dest_dist_km:        dest_dist_km != null ? Math.round(dest_dist_km) : null,
         progress,
       };
+    }).filter(ac => {
+      const altitude = Number(ac.alt_baro);
+      const numericAltitude = Number.isFinite(altitude) ? altitude : 0;
+      const categories = String(getSetting('aircraft_categories') || '').split(',').filter(Boolean);
+      return (!getSetting('aircraft_hide_ground') || !ac.on_ground) &&
+        (!getSetting('aircraft_require_route') || (ac.origin && ac.destination)) &&
+        numericAltitude >= getSetting('aircraft_min_alt_ft') &&
+        (!getSetting('aircraft_max_alt_ft') || numericAltitude <= getSetting('aircraft_max_alt_ft')) &&
+        (!categories.length || categories.includes(ac.display_category));
     });
 
-    const result = { updated_at: new Date().toISOString(), station: data.station, _n: 20, aircraft: out };
+    const result = { updated_at: new Date().toISOString(), station: data.station, stale: !!data.stale, _n: 20, aircraft: out };
     _aboveCache = result; _aboveCacheTs = now;
     res.json({ ...result, aircraft: out.slice(0, n) });
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
+});
+
+// ── /api/adsb/wall — preset-filtered local receiver aircraft ──────
+function wallDisplayCategory(ac, interesting, reg) {
+  const cs = (ac.flight || '').trim().toUpperCase();
+  if (interesting && ['military', 'government', 'police'].includes(interesting.category)) return interesting.category;
+  if (String(ac.category || '').toUpperCase() === 'A7') return 'helicopter';
+  if (/^[A-Z]{3}\d/.test(cs)) return 'commercial';
+  if (cs || reg?.registration) return 'ga';
+  return 'unknown';
+}
+
+app.get('/api/wall/config', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json({ ...wallSettings.publicConfig(), defaults: {
+    count: getSetting('wall_count'), rotate: Number(getSetting('wall_rotate_seconds')),
+    radius: getSetting('above_radius_nm'), minAlt: getSetting('aircraft_min_alt_ft'),
+    maxAlt: getSetting('aircraft_max_alt_ft'),
+    categories: String(getSetting('aircraft_categories') || '').split(',').filter(Boolean),
+    hideGround: getSetting('aircraft_hide_ground'), requireRoute: getSetting('aircraft_require_route'),
+    showPhoto: getSetting('wall_show_photo'), showClock: getSetting('wall_show_clock'), units: getSetting('wall_units')
+  } });
+});
+
+app.get('/api/adsb/wall', async (req, res) => {
+  try {
+    const stored = wallSettings.load();
+    const config = { areas: stored.areas.filter(x => x.enabled), presets: stored.presets.filter(x => x.enabled),
+      displays: stored.displays.filter(x => x.enabled), followed_flights: stored.followed_flights.filter(x => x.enabled) };
+    const presetId = String(req.query.preset || 'overhead').trim().toLowerCase();
+    const preset = config.presets.find(x => x.id === presetId);
+    if (!preset) return res.status(404).json({ error: 'preset not found' });
+    const area = config.areas.find(x => x.id === preset.area_id);
+    if (!area) return res.status(409).json({ error: 'preset area is unavailable' });
+    const displayId = String(req.query.display || '').trim().toLowerCase();
+    const display = displayId ? config.displays.find(x => x.id === displayId) : null;
+
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 3500);
+    let upstream;
+    try { upstream = await fetch(`http://127.0.0.1:${PORT}/api/adsb/aircraft`, { signal: ctrl.signal }); }
+    finally { clearTimeout(timer); }
+    if (!upstream.ok) return res.status(502).json({ error: 'aircraft feed unavailable' });
+    const data = await upstream.json();
+
+    const contextNow = Date.now();
+    const enriched = (data.aircraft || []).map(ac => {
+      const cs = (ac.flight || '').trim().toUpperCase();
+      const route = liveRouteForAircraft(ac);
+      const reg = /^[0-9a-f]{6}$/i.test(ac.hex || '') ? getCachedRegistration(ac.hex) : null;
+      const interesting = /^[0-9a-f]{6}$/i.test(ac.hex || '') ? getInteresting(ac.hex) : null;
+      let progress = null, destDistKm = null;
+      if (route?.origin && route?.origin_lat != null && route?.dest_lat != null) {
+        const flown = _kmBetween(route.origin_lat, route.origin_lon, ac.lat, ac.lon);
+        destDistKm = _kmBetween(ac.lat, ac.lon, route.dest_lat, route.dest_lon);
+        const total = route.route_km || ((flown ?? 0) + (destDistKm ?? 0));
+        if (total > 0 && flown != null) progress = Math.max(0, Math.min(100, Math.round(flown / total * 100)));
+      }
+      const result = {
+        hex: ac.hex, flight: cs || null, dist_nm: ac.dist_nm, alt_baro: ac.alt_baro ?? ac.ft_baro ?? null,
+        gs: ac.gs ?? null, track: ac.track ?? null, vert_rate: ac.baro_rate ?? ac.geom_rate ?? null,
+        on_ground: ac.alt_baro === 'ground' || ac.airground === 'GND', category: ac.category || null,
+        display_category: wallDisplayCategory(ac, interesting, reg), squawk: ac.squawk || null,
+        lat: ac.lat, lon: ac.lon, registration: reg?.registration || ac.r || null,
+        type: reg?.type || ac.desc || ac.t || null, manufacturer: reg?.manufacturer || null,
+        photo_thumb: reg?.photo_thumb || null, photo_url: reg?.photo_url || null,
+        origin: route?.origin || null, destination: route?.destination || null,
+        origin_name: route?.origin_name || null, destination_name: route?.destination_name || null,
+        airline_name: route?.airline_name || null, route_km: route?.route_km || null,
+        route_basis: route?.route_basis || null, route_confidence: route?.route_confidence || null,
+        dest_dist_km: destDistKm == null ? null : Math.round(destDistKm), progress,
+        _watchlist: { matched: !!interesting, category: interesting?.category || null,
+          tags: [interesting?.tag1, interesting?.tag2, interesting?.tag3].filter(Boolean) }
+      };
+      result.followed = matchFollowed(result, config.followed_flights);
+      result.context = aircraftContext(result, preset, { now: contextNow });
+      return result;
+    });
+    const inArea = enriched.filter(ac => area.type === 'receiver'
+      ? ac.dist_nm != null && ac.dist_nm <= area.radius_nm
+      : pointInArea(ac, area, data.station));
+    const safeAircraft = ac => {
+      const { _watchlist, ...safe } = ac;
+      return { ...safe, selection_key: safe.selection_key || selectionKey(ac),
+        watchlist: { matched: !!_watchlist?.matched, category: _watchlist?.matched ? _watchlist.category : null } };
+    };
+    const aircraft = rankAircraft(inArea, preset).slice(0, 100).map(safeAircraft);
+    const followedStatus = config.followed_flights.map(item => {
+      const match = enriched.find(ac => ac.followed?.id === item.id);
+      return { id: item.id, name: item.name, present: !!match, selection_key: match ? selectionKey(match) : null };
+    });
+    const takeoverCandidates = display ? wallTakeoverCandidates(enriched, display).slice(0, 100)
+      .map(row => ({ aircraft: safeAircraft(row.aircraft), triggers: row.triggers })) : [];
+
+    res.json({ updated_at: new Date().toISOString(), stale: !!data.stale, station: data.station,
+      preset: wallSettings.publicPreset(preset), area: { id: area.id, name: area.name, type: area.type }, aircraft,
+      followed_status: followedStatus, takeover_candidates: takeoverCandidates });
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 // ── /api/adsb/paths — overhead aircraft with their ACTUAL flown track ──
@@ -578,6 +744,10 @@ app.get('/api/adsb/paths', async (req, res) => {
         hex: ac.hex, flight: cs || null, lat: ac.lat, lon: ac.lon,
         dist_nm: ac.dist_nm, alt_baro: ac.alt_baro ?? ac.ft_baro ?? null,
         track_source: track.source,
+        flown_track: track.points
+          .filter(point => point && (point.alt != null || point.gs != null))
+          .map(point => ({ alt: point.alt ?? null, gs: point.gs ?? null }))
+          .slice(-240),
         // current leg, anchored to the live position so it ends where the plane is now
         track: [...track.points.map(p => p ? [p.lat, p.lon] : null), [ac.lat, ac.lon]],
         origin: route?.origin || null, destination: route?.destination || null,
@@ -734,6 +904,179 @@ app.get('/api/stats/yearly', (req, res) => {
   catch (e) { res.status(500).json({ error: e.message }); }
 });
 
+function summarizeHistorySnapshots(date, snapshots, cutoff = Infinity) {
+  const rows = snapshots.filter(snapshot => snapshot.captured_at <= cutoff);
+  if (!rows.length) return null;
+  let maxAircraft = 0;
+  let maxAltitude = null;
+  let maxSpeed = null;
+  let commercial = 0, ga = 0, military = 0, unknown = 0, validSnapshots = 0;
+  const seen = new Set();
+  const hourMax = new Array(24).fill(0);
+  for (const snapshot of rows) {
+    let aircraft;
+    try { aircraft = JSON.parse(snapshot.aircraft_json); } catch { continue; }
+    validSnapshots++;
+    const count = Number.isFinite(snapshot.aircraft_count) ? snapshot.aircraft_count : aircraft.length;
+    maxAircraft = Math.max(maxAircraft, count);
+    const hour = stationTime.hourAt(snapshot.captured_at);
+    hourMax[hour] = Math.max(hourMax[hour], count);
+    const classified = processSnapshot(aircraft);
+    commercial += classified.commercial;
+    ga += classified.ga;
+    military += classified.military;
+    unknown += classified.unknown;
+    for (const ac of aircraft) {
+      if (ac.hex) seen.add(ac.hex);
+      const altitude = ac.alt_baro ?? ac.ft_baro;
+      if (Number.isFinite(altitude)) maxAltitude = maxAltitude == null ? altitude : Math.max(maxAltitude, altitude);
+      if (Number.isFinite(ac.gs)) maxSpeed = maxSpeed == null ? ac.gs : Math.max(maxSpeed, ac.gs);
+    }
+  }
+  if (!validSnapshots) return null;
+  return {
+    date,
+    max_aircraft: maxAircraft,
+    total_seen: seen.size,
+    peak_hour: hourMax.indexOf(Math.max(...hourMax)),
+    commercial_count: Math.round(commercial / validSnapshots * 10) / 10,
+    ga_count: Math.round(ga / validSnapshots * 10) / 10,
+    military_count: Math.round(military / validSnapshots * 10) / 10,
+    unknown_count: Math.round(unknown / validSnapshots * 10) / 10,
+    max_altitude: maxAltitude,
+    max_speed: maxSpeed == null ? null : Math.round(maxSpeed),
+    source: 'live',
+    partial: true,
+    snapshots: validSnapshots,
+  };
+}
+
+function historyPeriodRow(key, value, aggregate, partial = false) {
+  return {
+    [key]: value,
+    max_aircraft: aggregate.peak_overhead,
+    total_seen: aggregate.aircraft_days,
+    aircraft_days: aggregate.aircraft_days,
+    commercial_count: aggregate.avg_commercial,
+    ga_count: aggregate.avg_ga,
+    military_count: aggregate.avg_military,
+    max_altitude: aggregate.max_altitude,
+    max_speed: aggregate.max_speed,
+    days_tracked: aggregate.tracked_days,
+    rich_days: aggregate.rich_days,
+    live_days: aggregate.live_days,
+    backfill_days: aggregate.backfill_days,
+    source: aggregate.source,
+    partial,
+  };
+}
+
+function previousMonthKey(date) {
+  return stationTime.previousMonth(date.getTime());
+}
+
+const _historyCache = new Map();
+
+app.get('/api/stats/history', (req, res) => {
+  try {
+    const now = Date.now();
+    const date = new Date(now);
+    const today = stationTime.dateKey(now);
+    const currentMonth = today.slice(0, 7);
+    const currentYear = today.slice(0, 4);
+    const dailyLimit = Math.max(1, Math.min(parseInt(req.query.days) || 90, 365));
+    const monthlyLimit = Math.max(1, Math.min(parseInt(req.query.months) || 24, 120));
+    const historyCacheKey = `${dailyLimit}:${monthlyLimit}`;
+    const cached = _historyCache.get(historyCacheKey);
+    if (cached && now - cached.created_at < 60_000) return res.json(cached.value);
+    const dayOfMonth = stationTime.partsAt(now).day;
+    const monthDay = today.slice(5);
+    const previousDay = stationTime.previousDay(now);
+    const elapsedToday = stationTime.elapsedInDay(now);
+
+    const allDaily = getDailyStats(3650);
+    const liveToday = summarizeHistorySnapshots(today, getTodaySnapshots());
+    const priorDayPartial = summarizeHistorySnapshots(
+      previousDay,
+      getSnapshotsByDate(previousDay),
+      stationTime.startOfDay(previousDay) + elapsedToday,
+    );
+    const dailyRows = liveToday
+      ? [liveToday, ...allDaily.filter(row => row.date !== today)]
+      : allDaily;
+    const boundedDailyRows = dailyRows.slice(0, dailyLimit);
+
+    const currentMonthRows = allDaily.filter(row => row.date.startsWith(currentMonth));
+    if (liveToday) currentMonthRows.push(liveToday);
+    const previousMonth = previousMonthKey(date);
+    const previousMonthRows = allDaily.filter(row =>
+      row.date.startsWith(previousMonth) && Number(row.date.slice(8, 10)) <= dayOfMonth
+    );
+    const currentMonthAggregate = aggregateHistoryRows(currentMonthRows);
+    const previousMonthAggregate = aggregateHistoryRows(previousMonthRows);
+    const monthlyRows = getMonthlyStats(120);
+    const currentMonthRow = historyPeriodRow('month', currentMonth, currentMonthAggregate, true);
+    const monthly = [
+      currentMonthRow,
+      ...monthlyRows.filter(row => row.month !== currentMonth),
+    ];
+
+    const currentYearRows = allDaily.filter(row =>
+      row.date.startsWith(currentYear) && row.date.slice(5) <= monthDay
+    );
+    if (liveToday) currentYearRows.push(liveToday);
+    const previousYear = String(Number(currentYear) - 1);
+    const previousYearRows = allDaily.filter(row =>
+      row.date.startsWith(previousYear) && row.date.slice(5) <= monthDay
+    );
+    const currentYearAggregate = aggregateHistoryRows(currentYearRows);
+    const previousYearAggregate = aggregateHistoryRows(previousYearRows);
+    const yearlyRows = getYearlyStats();
+    const currentYearRow = historyPeriodRow('year', currentYear, currentYearAggregate, true);
+    const yearly = [
+      currentYearRow,
+      ...yearlyRows.filter(row => row.year !== currentYear),
+    ];
+
+    const result = {
+      generated_at: new Date(now).toISOString(),
+      timezone: stationTime.TIME_ZONE,
+      definitions: {
+        max_aircraft: 'Peak concurrent aircraft overhead',
+        total_seen: 'Aircraft-days: sum of unique aircraft observed per tracked day',
+        commercial_count: 'Average concurrent commercial aircraft across available daily rows',
+        ga_count: 'Average concurrent general-aviation aircraft across available daily rows',
+        military_count: 'Average concurrent military aircraft across available daily rows',
+      },
+      daily: {
+        rows: boundedDailyRows,
+        current: liveToday,
+        previous_comparable: priorDayPartial,
+        comparison: liveToday && priorDayPartial
+          ? compareHistoryPeriods(aggregateHistoryRows([liveToday]), aggregateHistoryRows([priorDayPartial]))
+          : null,
+        coverage: coverageForRows(boundedDailyRows),
+      },
+      monthly: {
+        rows: monthly.slice(0, monthlyLimit),
+        current: currentMonthRow,
+        previous_window: historyPeriodRow('month', previousMonth, previousMonthAggregate),
+        comparison: compareHistoryPeriods(currentMonthAggregate, previousMonthAggregate),
+        coverage: coverageForRows(currentMonthRows),
+      },
+      yearly: {
+        rows: yearly,
+        current: currentYearRow,
+        previous_window: historyPeriodRow('year', previousYear, previousYearAggregate),
+        comparison: compareHistoryPeriods(currentYearAggregate, previousYearAggregate),
+        coverage: coverageForRows(currentYearRows),
+      },
+    };
+    _historyCache.set(historyCacheKey, { created_at: now, value: result });
+    res.json(result);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 app.get('/api/stats/leaderboard', (req, res) => {
   try { res.json(getWatchlistLeaderboard()); }
   catch (e) { res.status(500).json({ error: e.message }); }
@@ -766,7 +1109,7 @@ function scalarRowToRecords(row) {
 
 function computePeriodRecords(dailyRows, allTime) {
   const dateSet = new Set(dailyRows.map(r => r.date));
-  const today   = new Date().toISOString().slice(0, 10);
+  const today   = stationTime.dateKey();
   dateSet.add(today);
 
   // Merge: each day's stored full record set, a scalar backstop for legacy days,
@@ -790,7 +1133,7 @@ function computePeriodRecords(dailyRows, allTime) {
 }
 
 function computeTodayRecords(snaps, allTime) {
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = stationTime.dateKey();
   const live = computeRecordsForSnapshots(snaps, todayStr);
 
   // Prefer the all-time entry when it was set today (it carries verified detail
@@ -840,8 +1183,8 @@ app.get('/api/stats/summary', (req, res) => {
     const now = Date.now();
     if (_summaryCache && now - _summaryCacheTs < 300_000) return res.json(_summaryCache);
 
-    const todayStr     = new Date().toISOString().slice(0, 10);
-    const yesterdayStr = new Date(now - 86400000).toISOString().slice(0, 10);
+    const todayStr     = stationTime.dateKey(now);
+    const yesterdayStr = stationTime.previousDay(now);
     const monthStr     = todayStr.slice(0, 7);
     const yearStr      = todayStr.slice(0, 4);
 
@@ -870,7 +1213,7 @@ app.get('/api/stats/summary', (req, res) => {
     for (const snap of todaySnaps) {
       let aircraft;
       try { aircraft = JSON.parse(snap.aircraft_json); } catch { continue; }
-      const h = new Date(snap.captured_at).getUTCHours();
+      const h = stationTime.hourAt(snap.captured_at);
       if (snap.aircraft_count > hourly_buckets[h]) hourly_buckets[h] = snap.aircraft_count;
 
       for (const ac of aircraft) {
@@ -919,7 +1262,7 @@ app.get('/api/stats/today', (req, res) => {
     const now = Date.now();
     if (_todayCache && now - _todayCacheTs < 60_000) return res.json(_todayCache);
 
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const todayStr = stationTime.dateKey();
     const snaps = getTodaySnapshots();
 
     if (!snaps.length) {
@@ -951,7 +1294,7 @@ app.get('/api/stats/today', (req, res) => {
       try { aircraft = JSON.parse(snap.aircraft_json); } catch { continue; }
       snap_count++;
 
-      const h   = new Date(snap.captured_at).getUTCHours();
+      const h   = stationTime.hourAt(snap.captured_at);
       const cnt = aircraft.length;
       if (cnt > max_aircraft)  max_aircraft = cnt;
       if (cnt > hour_max[h])   hour_max[h]  = cnt;
@@ -1092,13 +1435,31 @@ app.get('/admin/settings', (req, res) => {
 app.get('/admin/settings/data', (req, res) => {
   res.set('Cache-Control', 'no-store');
   // Redacted values: secret fields come back as "set"/"not set", never the value.
-  res.json({ schema: getSchema(), values: getRedactedSettings(), diag: { track: getTrackStats() }, version: APP_VERSION });
+  res.json({ schema: getSchema(), values: getRedactedSettings(), notificationProviders: getNotificationProviderStatus(), diag: { track: getTrackStats() }, version: APP_VERSION });
+});
+app.post('/admin/notifications/test/:provider', rateLimit({ windowMs: 3_600_000, max: 20 }), async (req, res) => {
+  try {
+    const result = await sendTestNotification(String(req.params.provider || '').toLowerCase());
+    res.json({ success: true, provider: result.provider, message: `${result.label} test sent.` });
+  } catch (e) {
+    const status = e.status || 502;
+    const httpStatus = String(e.message || '').match(/HTTP (\d{3})/i)?.[1];
+    const message = e.code === 'HA_AUTH' ? 'Home Assistant rejected the access token. Replace or verify the long-lived access token, save, and try again.'
+      : e.code === 'HA_HTTP' ? 'Home Assistant API rejected the test request.'
+      : e.code === 'HA_TIMEOUT' ? 'Home Assistant connection timed out.'
+      : e.code === 'HA_CONNECT' ? 'Home Assistant is unreachable from radar-dash.'
+      : status === 404 ? 'Unknown notification provider.'
+      : status === 409 ? e.message
+      : httpStatus ? `Provider rejected the test (HTTP ${httpStatus}).`
+      : e.name === 'AbortError' ? 'Provider test timed out.' : 'Provider test failed.';
+    res.status(status).json({ success: false, error: message });
+  }
 });
 app.post('/admin/settings', express.json(), (req, res) => {
   try {
     const { applied, requiresRestart } = updateSettings(req.body || {});
     // Bust caches whose output depends on the changed knobs.
-    _aboveCache = null; _todayCache = null; _summaryCache = null; _liveCache = null;
+    _aboveCache = null; _todayCache = null; _summaryCache = null; _historyCache.clear(); _liveCache = null;
     // Feeder detection settings change which feeders/containers we probe — drop
     // the 30s feeders/docker cache so the change shows immediately.
     if (adsbRouter.bustFeederCache) adsbRouter.bustFeederCache();
@@ -1107,6 +1468,63 @@ app.post('/admin/settings', express.json(), (req, res) => {
     res.status(500).json({ success: false, error: e.message });
   }
 });
+
+// ── Flight Wall area/preset editor (admin) ───────────────────────
+app.get('/admin/wall', (req, res) => {
+  const tokenQuery = req.query.token ? `?token=${encodeURIComponent(req.query.token)}` : '';
+  res.redirect(302, `/admin/settings${tokenQuery}#areas`);
+});
+app.get('/admin/wall/editor', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.sendFile(path.join(__dirname, 'src', 'views', 'wall-admin.html'));
+});
+app.get('/admin/wall/data', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json(wallSettings.load());
+});
+app.put('/admin/wall/data', express.json({ limit: '256kb' }), (req, res) => {
+  try { res.json({ success: true, config: wallSettings.save(req.body || {}) }); }
+  catch (e) { res.status(400).json({ success: false, error: e.message }); }
+});
+function wallCrud(kind, action, req) {
+  const key = kind === 'area' ? 'areas' : kind === 'preset' ? 'presets' : kind === 'display' ? 'displays' : 'followed_flights';
+  const config = wallSettings.load();
+  const itemId = String(req.params.id || req.body?.id || req.body?.name || '').trim().toLowerCase();
+  const index = config[key].findIndex(x => x.id === itemId);
+  if (action === 'create') {
+    config[key].push(req.body || {});
+  } else if (action === 'update') {
+    if (index < 0) throw Object.assign(new Error(`${kind} not found`), { status: 404 });
+    config[key][index] = { ...req.body, id: itemId };
+  } else if (action === 'delete') {
+    if (index < 0) throw Object.assign(new Error(`${kind} not found`), { status: 404 });
+    if (kind === 'area' && config.presets.some(p => p.area_id === itemId)) {
+      throw Object.assign(new Error('area is used by a preset'), { status: 409 });
+    }
+    if (kind === 'preset' && config.displays.some(d => d.preset_ids.includes(itemId))) {
+      throw Object.assign(new Error('preset is used by a display'), { status: 409 });
+    }
+    if (kind === 'display' && config.displays.some(d => d.takeover?.presentation_display_id === itemId)) {
+      throw Object.assign(new Error('display is used as a takeover presentation'), { status: 409 });
+    }
+    config[key].splice(index, 1);
+  }
+  return wallSettings.save(config);
+}
+for (const [plural, kind] of [['areas', 'area'], ['presets', 'preset'], ['displays', 'display'], ['followed-flights', 'followed flight']]) {
+  app.post(`/admin/wall/${plural}`, express.json({ limit: '64kb' }), (req, res) => {
+    try { res.status(201).json({ success: true, config: wallCrud(kind, 'create', req) }); }
+    catch (e) { res.status(e.status || 400).json({ success: false, error: e.message }); }
+  });
+  app.put(`/admin/wall/${plural}/:id`, express.json({ limit: '64kb' }), (req, res) => {
+    try { res.json({ success: true, config: wallCrud(kind, 'update', req) }); }
+    catch (e) { res.status(e.status || 400).json({ success: false, error: e.message }); }
+  });
+  app.delete(`/admin/wall/${plural}/:id`, (req, res) => {
+    try { res.json({ success: true, config: wallCrud(kind, 'delete', req) }); }
+    catch (e) { res.status(e.status || 400).json({ success: false, error: e.message }); }
+  });
+}
 
 // ── Watchlist Manager API ──────────────────────────────────────────
 app.get('/admin/watchlist', (req, res) => {
@@ -1254,6 +1672,9 @@ const PARENT_LINK = PARENT_URL
 const PARENT_LINK_FEEDER = PARENT_URL
   ? `<a class="back-link hide-narrow" href="${PARENT_URL}" target="_blank">${PARENT_LABEL}</a>`
   : '';
+const PARENT_LINK_MOBILE = PARENT_URL
+  ? `<a href="${PARENT_URL}" target="_blank" rel="noopener">${PARENT_LABEL}</a>`
+  : '';
 
 const APP_VERSION = require('./package.json').version;
 
@@ -1263,6 +1684,7 @@ const BRAND_TOKENS = {
   '{{BRAND_HOST}}':   BRAND_HOST,
   '{{BRAND_HEADER}}': BRAND_HEADER,
   '{{PARENT_LINK}}':  PARENT_LINK,
+  '{{PARENT_LINK_MOBILE}}': PARENT_LINK_MOBILE,
   '{{PARENT_LINK_FEEDER}}': PARENT_LINK_FEEDER,
   '{{VERSION}}':      APP_VERSION,
   '{{GRAFANA_URL}}':    process.env.GRAFANA_URL || '#',
@@ -1283,6 +1705,7 @@ function sendBranded(res, relPath, type = 'html') {
 
 // Branded HTML routes must precede express.static so token substitution always runs.
 app.get(['/', '/index.html'], (req, res) => sendBranded(res, 'index.html'));
+app.get(['/wall', '/wall/', '/wall.html'], (req, res) => sendBranded(res, 'wall.html'));
 // True only for private/loopback source addresses (IPv4, v4-mapped v6, ULA/loopback v6).
 function isPrivateIp(ip) {
   const v4 = (ip || '').replace(/^::ffff:/i, '');
@@ -1423,6 +1846,39 @@ app.all(['/tar1090', '/tar1090/*'], async (req, res) => {
   }
 });
 
+// Proxy the dump978 SkyAware interface without exposing the receiver host to
+// browser-side code. Keep live UAT data network-only in the service worker.
+app.get(['/uat978', '/uat978/*'], async (req, res) => {
+  const ADSB_HOST = process.env.ADSB_HOST || '127.0.0.1';
+  const ADSB_UAT_PORT = process.env.ADSB_UAT_PORT || '8088';
+  if (req.path === '/uat978') {
+    return res.redirect('/uat978/');
+  }
+  const query = new URLSearchParams(req.query).toString();
+  const upstreamPath = req.path.replace(/^\/uat978/, '/skyaware978');
+  const url = `http://${ADSB_HOST}:${ADSB_UAT_PORT}${upstreamPath}${query ? '?' + query : ''}`;
+  try {
+    const headers = { ...req.headers };
+    delete headers.host;
+    const response = await fetch(url, {
+      method: req.method,
+      headers,
+      redirect: 'manual'
+    });
+    res.status(response.status);
+    response.headers.forEach((val, key) => {
+      const k = key.toLowerCase();
+      if (k !== 'transfer-encoding' && k !== 'content-encoding' && k !== 'content-length') {
+        res.setHeader(key, val);
+      }
+    });
+    response.body.pipe(res);
+  } catch (err) {
+    console.error('[proxy error] Failed to proxy UAT receiver:', err.message);
+    res.status(502).send('Bad Gateway (UAT receiver proxy failed)');
+  }
+});
+
 app.use(express.static(path.join(__dirname, 'public')));
 
 // ── Optional direct HTTPS listener (opt-in) ──────────────────────────
@@ -1452,6 +1908,10 @@ if (HTTPS_CERT && HTTPS_KEY) {
 
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`[server] radar-dash running at http://0.0.0.0:${PORT}`);
+  if (process.env.RADAR_DASH_DISABLE_BACKGROUND_JOBS === 'true') {
+    console.log('[server] background jobs disabled for this process');
+    return;
+  }
 
   // Warm the update check once on boot (best-effort; getUpdateStatus re-checks on its interval).
   refreshUpdateCheck().then((s) => {
@@ -1488,6 +1948,7 @@ app.listen(PORT, '0.0.0.0', () => {
       _summaryCache    = null;
       _liveCache       = null;
       _todayCache      = null;
+      _historyCache.clear();
       _recPeriodCache  = {};
       _recPeriodCacheTs = {};
       _snapConsecFails = 0;
@@ -1525,12 +1986,13 @@ app.listen(PORT, '0.0.0.0', () => {
   // ── Midnight daily aggregation ─────────────────────────────────
   let _lastMidnightDate = null;
   setInterval(() => {
-    const now = new Date();
-    if (now.getUTCHours() === 0 && now.getUTCMinutes() === 1) {
-      const today = now.toISOString().slice(0, 10);
+    const now = Date.now();
+    const local = stationTime.partsAt(now);
+    if (local.hour === 0 && local.minute === 1) {
+      const today = stationTime.dateKey(now);
       if (_lastMidnightDate !== today) {
         _lastMidnightDate = today;
-        const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+        const yesterday = stationTime.previousDay(now);
         try { aggregateDay(yesterday); } catch (e) { console.error('[cron] aggregateDay failed:', e.message); }
         loadPlaneAlertDb().catch(e => console.error('[cron] plane-alert reload failed:', e.message));
         try { pruneSightings(90); } catch (e) { console.error('[cron] pruneSightings failed:', e.message); }
@@ -1548,21 +2010,17 @@ app.listen(PORT, '0.0.0.0', () => {
     }
 
     // First snapshot date: YYYY-MM-DD
-    const firstDateStr = new Date(firstTime).toISOString().slice(0, 10);
-    const firstDate = new Date(firstDateStr + 'T00:00:00Z');
-    
-    // Yesterday's date
-    const yesterdayStr = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-    const yesterdayDate = new Date(yesterdayStr + 'T00:00:00Z');
+    const firstDateStr = stationTime.dateKey(firstTime);
+    const yesterdayStr = stationTime.previousDay();
 
     // Let's get existing aggregated dates
     const existingDates = new Set(getExistingDailyStatsDates());
 
     // Loop through each date from firstDate to yesterdayDate
-    let current = new Date(firstDate.getTime());
+    let current = firstDateStr;
     let count = 0;
-    while (current <= yesterdayDate) {
-      const curStr = current.toISOString().slice(0, 10);
+    while (current <= yesterdayStr) {
+      const curStr = current;
       if (!existingDates.has(curStr)) {
         console.log(`[stats-engine] Backfilling daily stats for missing date: ${curStr}`);
         try {
@@ -1573,7 +2031,7 @@ app.listen(PORT, '0.0.0.0', () => {
         }
       }
       // Add 1 day
-      current.setUTCDate(current.getUTCDate() + 1);
+      current = stationTime.addDays(current, 1);
     }
     console.log(`[stats-engine] Daily stats backfill check completed. ${count} days aggregated.`);
   }

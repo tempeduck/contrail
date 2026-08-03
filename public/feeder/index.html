@@ -72,6 +72,31 @@ main { max-width: 1100px; margin: 0 auto; padding: 24px 20px calc(48px + env(saf
   border-radius: 6px; padding: 10px 16px; font-size: 12px; color: var(--amber);
 }
 
+/* Receiver sources */
+#receiver-section {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+  padding: 16px;
+}
+.section-title {
+  font-size: 11px; color: var(--muted); text-transform: uppercase;
+  letter-spacing: 1.2px; margin-bottom: 12px;
+}
+#receiver-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.receiver-card {
+  border: 1px solid var(--border); border-left: 3px solid var(--border);
+  border-radius: 6px; padding: 14px; display: flex; flex-direction: column; gap: 8px;
+}
+.receiver-card.connected { border-left-color: var(--green); }
+.receiver-card.idle, .receiver-card.degraded { border-left-color: var(--amber); }
+.receiver-card.offline { border-left-color: var(--danger); }
+.receiver-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.receiver-name { font-size: 14px; font-weight: 600; }
+.receiver-band { color: var(--blue-lt); font-size: 12px; }
+.receiver-message { color: var(--text-dim); font-size: 11px; line-height: 1.4; min-height: 16px; }
+.receiver-stats { display: flex; gap: 18px; font-size: 11px; color: var(--muted); }
+.receiver-stats strong { color: var(--text); font-weight: 500; }
+@media (max-width: 560px) { #receiver-grid { grid-template-columns: 1fr; } }
+
 /* Grid */
 #grid {
   display: grid;
@@ -156,8 +181,10 @@ main { max-width: 1100px; margin: 0 auto; padding: 24px 20px calc(48px + env(saf
 /* Footer */
 #page-footer { font-size: 11px; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
 </style>
+<link rel="stylesheet" href="/v1-shared.css">
+<link rel="stylesheet" href="/v1-services.css">
 </head>
-<body>
+<body class="v1-page feeder-overview">
 
 <div id="header">
   <div id="header-left">
@@ -203,6 +230,12 @@ main { max-width: 1100px; margin: 0 auto; padding: 24px 20px calc(48px + env(saf
   <!-- Detection banner (off / stale / unavailable) -->
   <div id="detect-banner" style="display:none"></div>
 
+  <!-- Local RF receiver sources are distinct from outbound feeder providers. -->
+  <section id="receiver-section">
+    <div class="section-title">Receiver Sources</div>
+    <div id="receiver-grid"></div>
+  </section>
+
   <!-- Feeder grid -->
   <div id="grid"></div>
 
@@ -227,7 +260,7 @@ let _history = [];
 
 function statusDot(status) {
   if (status === 'connected')    return 'green';
-  if (status === 'degraded' || status === 'starting') return 'amber';
+  if (status === 'degraded' || status === 'starting' || status === 'idle') return 'amber';
   if (status === 'offline' || status === 'disconnected') return 'red';
   if (status === 'not_installed') return 'gray';
   return 'amber';
@@ -239,8 +272,42 @@ function statusLabel(status) {
   if (status === 'starting')      return 'STARTING';
   if (status === 'offline')       return 'OFFLINE';
   if (status === 'not_installed') return 'NOT INSTALLED';
+  if (status === 'idle')          return 'READY · IDLE';
   if (status === 'disconnected')  return 'DISCONNECTED';
   return 'UNKNOWN';
+}
+
+function esc(value) {
+  return String(value ?? '').replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[c]);
+}
+
+function buildReceiverCard(source) {
+  if (!source) return '';
+  const status = source.status || 'unknown';
+  const stats = [];
+  if (source.aircraft != null) stats.push(`<span>Aircraft <strong>${esc(source.aircraft)}</strong></span>`);
+  if (source.messages != null) stats.push(`<span>Messages <strong>${Number(source.messages).toLocaleString()}</strong></span>`);
+  const link = source.map_url
+    ? `<a class="view-link" href="${esc(source.map_url)}" target="_blank">Open map ↗</a>`
+    : '';
+  return `
+    <article class="receiver-card ${esc(status)}">
+      <div class="receiver-top">
+        <div>
+          <div class="receiver-name">${esc(source.name)}</div>
+          <div class="receiver-band">${esc(source.band)}</div>
+        </div>
+        <div class="status-pill">
+          <div class="pill-dot ${statusDot(status)}"></div>
+          <span class="status-text ${statusDot(status)}">${statusLabel(status)}</span>
+        </div>
+      </div>
+      <div class="receiver-message">${esc(source.message || 'Status unavailable')}</div>
+      ${stats.length ? `<div class="receiver-stats">${stats.join('')}</div>` : ''}
+      <div class="card-footer"><span class="source-badge">receiver</span>${link}</div>
+    </article>`;
 }
 
 function fmtUptime(secs) {
@@ -429,6 +496,9 @@ async function refresh() {
     _hideUninstalled = !!d.hide_uninstalled_links;
 
     renderBanner(d);
+    document.getElementById('receiver-grid').innerHTML = ['modes', 'uat']
+      .map(key => buildReceiverCard(d.receivers?.[key]))
+      .join('');
 
     // Server computes status (incl. docker health) — trust feeders[k].status.
     const statuses = Object.fromEntries(_order.filter(k => feeders[k]).map(k => [k, feeders[k].status]));

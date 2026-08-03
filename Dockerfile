@@ -14,6 +14,10 @@ FROM node:24-alpine
 
 WORKDIR /app
 
+# Remote feeder detection supports both key and password authentication.
+# Keep the clients in the runtime image; no credentials are baked into it.
+RUN apk add --no-cache openssh-client sshpass
+
 # Copy compiled node_modules from builder
 COPY --from=builder /app/node_modules ./node_modules
 COPY . .
