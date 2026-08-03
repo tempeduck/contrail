@@ -1,8 +1,9 @@
 services:
   radar-dash:
-    image: tempeduck/radar-dash:1.11.0
+    image: tempeduck/radar-dash:1.11.1
     container_name: radar-dash
     restart: unless-stopped
+    user: "${PUID:-1000}:${PGID:-1000}"
     ports:
       - "3010:3010"
       # Optional: direct HTTPS for PWA install without a domain (see README →
@@ -18,5 +19,18 @@ services:
       # as your aggregator feeders. This allows radar-dash to auto-detect
       # your feeders locally without needing SSH keys or passwords.
       # - /var/run/docker.sock:/var/run/docker.sock
+      # Optional: Remote feeder detection with SSH key auth. Use an absolute
+      # host path and set ADSB_SSH_KEY=/home/node/.ssh/id_ed25519 in .env.
+      # - /absolute/path/to/id_ed25519:/home/node/.ssh/id_ed25519:ro
+    # Docker sockets are normally group-restricted. For local detection, set
+    # DOCKER_GID to the host Docker group's numeric GID and uncomment:
+    # group_add:
+    #   - "${DOCKER_GID}"
     env_file:
       - .env
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--spider", "http://127.0.0.1:3010/api/update"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s

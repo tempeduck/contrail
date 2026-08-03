@@ -14,13 +14,14 @@ FROM node:24-alpine
 
 WORKDIR /app
 
-# Remote feeder detection supports both key and password authentication.
-# Keep the clients in the runtime image; no credentials are baked into it.
-RUN apk add --no-cache openssh-client sshpass
+# Local feeder detection needs the Docker CLI; remote detection supports both
+# key and password authentication. No daemon or credentials are baked in.
+RUN apk add --no-cache docker-cli openssh-client sshpass
 
 # Copy compiled node_modules from builder
-COPY --from=builder /app/node_modules ./node_modules
-COPY . .
+COPY --chown=node:node --from=builder /app/node_modules ./node_modules
+COPY --chown=node:node . .
+RUN mkdir -p /app/data && chown node:node /app/data
 
 # Default environment
 ENV NODE_ENV=production
@@ -29,5 +30,7 @@ ENV RADAR_DASH_PORT=3010
 ENV RADAR_IN_DOCKER=true
 
 EXPOSE 3010
+
+USER node
 
 CMD ["node", "server.js"]

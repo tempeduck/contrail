@@ -1,6 +1,6 @@
 {
   "name": "radar-dash",
-  "version": "1.11.0",
+  "version": "1.11.1",
   "description": "Self-hosted ADS-B flight tracking dashboard for tar1090/readsb receivers",
   "license": "MIT",
   "main": "server.js",

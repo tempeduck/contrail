@@ -1,5 +1,21 @@
 # Active Handoff
 
+## 2026-08-03 Docker documentation/runtime patch 1.11.1
+
+- Added a Docker-first README quick start and corrected the full Docker/update
+  documentation for multi-architecture images, immutable tags, host UID/GID,
+  Compose secret quoting, SSH-key mounts, Docker-socket group access, and health
+  checks.
+- The runtime now defaults to the non-root `node` user and includes the Docker
+  CLI as well as the existing SSH clients, so both documented local and remote
+  feeder-detection modes work from the published image.
+- Added focused container-contract regression tests. All 120 tests pass in both
+  source trees. The exact sanitized image builds, starts as UID/GID 1000, writes
+  bind-mounted data with host ownership, reaches the host Docker daemon through
+  an explicitly supplied socket group, exposes the expected health/API response,
+  includes both SSH authentication clients, and passes the image leak scan.
+- Source and Docker publication are pending at the time of this entry.
+
 ## 2026-08-03 public 1.11.0 release
 
 - Synchronized the current application through the two-phase sanitized mirror

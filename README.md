@@ -6,16 +6,33 @@ and presents a richer view than tar1090 alone: an "above me" panel with route an
 photo, live stats and historical records, flight-path and path-heat maps, route
 enrichment, and a configurable interesting-aircraft watchlist.
 
-> Node.js / Express + SQLite. No build step.
+> Node.js / Express + SQLite. Published Docker images support linux/amd64 and
+> linux/arm64.
 
 ![radar-dash dashboard](assets/dashboard.png)
 
-## Requirements
+## Docker quick start
+
+```bash
+git clone https://github.com/tempeduck/contrail.git radar-dash
+cd radar-dash
+cp .env.example .env       # set ADSB_HOST and station coordinates
+cp docker-compose.yml.example docker-compose.yml
+mkdir -p data
+docker compose up -d
+```
+
+Open `http://localhost:3010`. The container runs as a non-root user, stores all
+persistent state in `./data`, includes local/remote feeder inspection clients,
+and exposes a health check. See [Running in Docker](#running-in-docker) for host
+UID/GID, Docker socket, SSH key, TLS, and update details.
+
+## Source-install requirements
 
 - Node.js 18+ (developed on v24)
 - A reachable ADS-B receiver exposing the tar1090 JSON API (`/data/aircraft.json`)
 
-## Quick start
+## Source-install quick start
 
 ```bash
 git clone <your-fork-url> radar-dash
@@ -217,7 +234,8 @@ tokens, connection failures, and timeouts receive actionable status messages.
 
 ## Running in Docker
 
-You can run `radar-dash` using the versioned Docker image `tempeduck/radar-dash:1.11.0`.
+You can run `radar-dash` using the versioned, multi-architecture Docker image
+`tempeduck/radar-dash:1.11.1`.
 
 ### 1. Set up the compose file
 Copy the example compose file:
@@ -231,6 +249,9 @@ Copy `.env.example` to `.env` and configure it:
 cp .env.example .env
 ```
 At a minimum, set `ADSB_HOST` (e.g., your receiver's IP) and `ADSB_STATION_LAT/LON`.
+Set `PUID` and `PGID` to the numeric owner of `./data` when your host user is not
+UID/GID 1000. Values containing `$` should be enclosed in single quotes in `.env`
+so Docker Compose does not interpolate them.
 
 ### 3. Start the container
 ```bash
@@ -239,13 +260,19 @@ docker compose up -d
 The dashboard will be available on `http://localhost:3010`.
 
 #### Optional: Local Feeder Detection
-If you run the dashboard on the **same** machine as your ADS-B receiver/feeders, you can mount the host's Docker socket in `docker-compose.yml` to allow the dashboard to auto-detect your feeder containers without SSH keys or passwords:
+If you run the dashboard on the **same** machine as your ADS-B receiver/feeders,
+mount the host Docker socket and add its numeric group GID so the non-root
+container can read it:
 ```yaml
     volumes:
       - ./data:/app/data
       - /var/run/docker.sock:/var/run/docker.sock
+    group_add:
+      - "${DOCKER_GID}"
 ```
-Then, set **Feeder Detection Mode** to `local` in the settings page.
+Set `DOCKER_GID=$(getent group docker | cut -d: -f3)` in `.env`, then set
+**Feeder Detection Mode** to `local`. The image already contains the Docker CLI;
+the socket is powerful host access, so mount it only when local detection is needed.
 
 ## PWA / installing the app
 
@@ -354,12 +381,14 @@ we can't probe). Normally left blank.
 
 In `remote` mode, set the host/user at `/admin/settings` and choose an auth method:
 
-- **Key (recommended).** Only the **path** to your private key is stored (set it at
-  `/admin/settings`, or seed via `ADSB_SSH_KEY`; default `~/.ssh/id_ed25519`); the key
-  itself never leaves `~/.ssh`. No encryption needed. This is the safest option.
+- **Key (recommended).** Only the **container path** to your private key is stored.
+  Mount the host key read-only, for example
+  `/host/path/id_ed25519:/home/node/.ssh/id_ed25519:ro`, and set
+  `ADSB_SSH_KEY=/home/node/.ssh/id_ed25519`. The key is never copied into the image
+  or application data. No encryption is needed.
 - **Password.** For hosts where you can't use a key:
-  1. Install **`sshpass`** on the box running radar-dash (`apt install sshpass`). It's
-     only needed for password auth.
+  1. The published image already includes `sshpass`; source installs must provide
+     it separately. It is only used for password authentication.
   2. (Recommended) Set a master encryption key so the password is encrypted with a key
      you control rather than an auto-generated file:
      ```bash

@@ -6,10 +6,11 @@ published. Your flight data, stats databases, and settings all live in the mount
 
 ## Docker Compose (recommended)
 
-From the directory containing your `docker-compose.yml`:
+The example Compose file pins an immutable version. Change its `image:` from the
+old tag to the new tag first, then run:
 
 ```bash
-docker compose pull          # fetch the latest image
+docker compose pull          # fetch the newly selected tag
 docker compose up -d         # recreate the container with the new image
 docker image prune -f        # (optional) remove the old image layers
 ```
@@ -19,7 +20,7 @@ That's it — `./data` is reattached automatically, so your history and settings
 ## Plain `docker run`
 
 ```bash
-docker pull tempeduck/radar-dash:1.11.0
+docker pull tempeduck/radar-dash:1.11.1
 
 docker stop radar-dash && docker rm radar-dash
 
@@ -28,7 +29,7 @@ docker run -d --name radar-dash \
   -v "$(pwd)/data:/app/data" \
   --env-file .env \
   --restart unless-stopped \
-  tempeduck/radar-dash:1.11.0
+  tempeduck/radar-dash:1.11.1
 ```
 
 ## Verifying the update
@@ -39,8 +40,9 @@ docker run -d --name radar-dash \
 
 ## Notes
 
-- **Pin a version** instead of `latest` by using a tag (e.g. `tempeduck/radar-dash:1.9.0`)
-  if you prefer to control exactly when you upgrade.
+- **Pinned tags are recommended.** Edit the Compose `image:` for each intentional
+  upgrade. Use `tempeduck/radar-dash:latest` only if you deliberately want
+  `docker compose pull` to follow every promoted stable release.
 - **Back up** `./data` before a major upgrade if you want a restore point —
   copying the folder while the container is stopped is sufficient.
 - The update check is best-effort and can be turned off with `UPDATE_CHECK_ENABLED=false`.
